@@ -1,9 +1,9 @@
 {
   "id": "lmg-companion",
   "name": "陪伴小屋",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": "LetMeGo-Companion contributors",
-  "description": "AGPL-3.0 · 改编自 DSH Go Companion，无担保。完整源码和许可证见安装包。进入聊天右上角菜单打开小屋。",
+  "description": "AGPL-3.0 · 改编自 DSH Go Companion，无担保。完整源码和许可证见安装包。在酒馆首页选择角色进入独立小屋。",
   "apiVersion": 1,
   "enabledByDefault": false,
   "permissions": [

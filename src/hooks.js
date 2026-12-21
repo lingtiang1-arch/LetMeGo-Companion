@@ -1,6 +1,6 @@
 const scene=window.companionScene;
 let prev=0,daylight='',room='',care,patUntil=0;
-const choices=['摸头','投喂','玩耍','休息','唤醒'];
+const choices=['摸头','投喂','玩耍','休息','唤醒','拥抱','连续轻戳','轻触','摇晃'];
 function readCare(p){
   const c=api.storage.get('care',{});
   return c?.day===p.day?c:{day:p.day,count:0};
@@ -12,7 +12,7 @@ api.on('chat.command',p=>{
 api.on('prompt.sections',p=>{
   const c=readCare(p);
   if(c.chat===p.chat.id&&choices[c.action]&&p.now>=c.at&&p.now-c.at<300000)
-    return {sections:[...(p.sections||[]),{id:api.id,priority:45,text:'陪伴小屋里，用户刚对小猫做了「'+choices[c.action]+'」互动。可自然回应，保持原角色设定。'}]};
+    return {sections:[...(p.sections||[]),{id:api.id,priority:45,text:'陪伴小屋里，用户刚与你进行了「'+choices[c.action]+'」互动。可自然回应，保持原角色设定。'}]};
 });
 api.on('turn.reply',p=>{
   if(room!==p.chat.id)return;
@@ -39,9 +39,9 @@ api.on('ui.stage',p=>{
   life.drowsy=night?.4:0;
   if(e.kind==='move'||e.kind==='press')life.pointer=[(e.x-180)/135,(165-e.y)/112];
   if(e.kind==='cancel'||e.kind==='resize')life.pointer=null;
-  if(e.kind==='button'||e.kind==='tap'){
+  if(e.kind==='button'||e.kind==='tap'||e.kind==='gesture'){
     life.pointer=null;
-    const action=e.kind==='tap'?(e.y<164?0:2):e.index===3&&life.mood==='sleeping'?4:e.index;
+    const action=e.kind==='gesture'?({hug:5,tease:6,tap:7,shake:8,pat:0,head:0}[e.name]??7):e.kind==='tap'?(e.y<164?0:2):e.index===3&&life.mood==='sleeping'?4:e.index;
     touched();
     care={day:p.day,count:(Number(care.count)||0)+1,action,at:p.now,chat:p.chat.id};
     api.storage.set('care',care);
@@ -56,7 +56,7 @@ api.on('ui.stage',p=>{
   life.pat=ease(life.pat,life.patting?1:0,7,dt);
   const v={},m={tailIds:['tail'],set(k,n){v[k]=n},add(k,n){v[k]=(v[k]||0)+n}};
   animate.before(m,dt);animate.after(m,dt);
-  draw(v,night);scene.step(dt,0);
+  if(!p.live||p.mini){draw(v,night);scene.step(dt,0)}else if(scene.busy())scene.clear();
   const mood={idle:'陪着你',thinking:'思考中',speaking:'说话中',sleeping:'睡着了'}[life.mood];
   return {ops,background:night?'#193846':'#32645c',caption:p.char.name+' · '+mood+' · '+summary(care),
     buttons:choices.slice(0,3).concat(life.mood==='sleeping'?'唤醒':'休息')};

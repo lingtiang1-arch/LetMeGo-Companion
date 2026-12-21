@@ -19,3 +19,9 @@ assert.equal(sections.length,2);assert.deepEqual(sections[0],core);
 assert.equal(hooks['prompt.sections']({...p,chat:{id:'other'}}),undefined);
 assert.equal(hooks['prompt.sections']({...p,now:p.now+301000}),undefined);
 console.log('OK: simulation, storage, chat scope and expiry');
+
+p.live=true;p.event={kind:'gesture',name:'hug'};
+assert.match(hooks['ui.stage'](p).caption,/拥抱/);
+const prompt=hooks['prompt.sections'](p).sections.at(-1).text;
+assert.match(prompt,/拥抱/);assert.doesNotMatch(prompt,/小猫/);
+console.log('OK: native gesture to conversation');
