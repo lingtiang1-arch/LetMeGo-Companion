@@ -6,18 +6,23 @@ function readCare(p){
   return c?.day===p.day?c:{day:p.day,count:0};
 }
 function summary(c){return '今日互动 '+c.count+' 次'+(choices[c.action]?' · '+choices[c.action]:'')}
-api.on('chat.command',p=>{
-  if(p.cmd==='陪伴'||p.cmd==='/陪伴')return {text:summary(readCare(p))+'。在聊天菜单中进入陪伴小屋。'};
-});
+api.on('chat.command',command);
 api.on('prompt.sections',p=>{
-  const c=readCare(p);
+  if(!p.inStage)return;
+  const c=readCare(p),v=original.publicState(readLife(p),p.now);
+  const context=['陪伴小屋 · '+stats(v)+'。保留角色设定。'];
   if(c.chat===p.chat.id&&choices[c.action]&&p.now>=c.at&&p.now-c.at<300000)
-    return {sections:[...(p.sections||[]),{id:api.id,priority:45,text:'陪伴小屋里，用户刚与你进行了「'+choices[c.action]+'」互动。可自然回应，保持原角色设定。'}]};
+    context.push('用户刚与你进行了「'+choices[c.action]+'」互动。');
+  const recalled=original.selectRecallContext(memories(),p.now);
+  if(recalled.text)context.push(recalled.text);
+  if(room===p.chat.id&&p.now<until&&notice.endsWith('？'))context.push('你刚才主动说过「'+notice+'」');
+  context.push('回复末尾附上符合语气的[表情:开心][动作:点头]。表情任选平静、开心、害羞、难过、生气、惊讶、疑惑、得意、困、担心，动作任选点头、摇头、歪头、挥手、抬头、低头。');
+  return {sections:[...(p.sections||[]),{id:api.id,priority:45,text:context.join('\n')}]};
 });
 api.on('turn.reply',p=>{
-  if(room!==p.chat.id)return;
+  if(!p.inStage||room!==p.chat.id)return;
   touched();life.speech=clamp(p.text.length*.09,.6,5);
-  setEmotion(/开心|高兴|喜欢|笑/.test(p.status?.mood||p.text)?'happy':'calm');
+  renderMark=expression(p);setEmotion(renderMark.emotion);playAction(renderMark.action);until=0;
 });
 api.on('ui.stage',p=>{
   ops=[];
@@ -29,6 +34,10 @@ api.on('ui.stage',p=>{
     life.actions.clear();life.face.clear();patUntil=0;touched();setEmotion('calm');
   }
   if(open||care?.day!==p.day)care=readCare(p);
+  if(open){
+    projected=readLife(p);renderMark=null;welcome(p,true);affect(p,'visit');
+    if(original.publicState(projected,p.now).activity==='rest')setMood('sleeping');
+  }else welcome(p,false);
   if(open||daylight!==tod||REDUCED!==p.reduced){
     daylight=document.documentElement.dataset.tod=tod;REDUCED=p.reduced;
     scene.configure({night,reducedMotion:REDUCED});
@@ -44,12 +53,17 @@ api.on('ui.stage',p=>{
     const action=e.kind==='gesture'?({hug:5,tease:6,tap:7,shake:8,pat:0,head:0}[e.name]??7):e.kind==='tap'?(e.y<164?0:2):e.index===3&&life.mood==='sleeping'?4:e.index;
     touched();
     care={day:p.day,count:(Number(care.count)||0)+1,action,at:p.now,chat:p.chat.id};
-    api.storage.set('care',care);
+    until=0;commit('care',care,p);
+    if(!affect(p,actionKinds[action])&&until===0)flash('互动已记录，冷却期间不重复加成',p,2400);
     if(action===0){patUntil=clock+970;scene.marks.hearts(180,90);playAction('nodSmall');setEmotion('happy')}
     if(action===1){scene.marks.snack([70,285],mouthOnScreen(),'#e89d45');life.speech=1;playAction('nodSmall');setEmotion('happy')}
     if(action===2){life.tailKick=1;playAction('sway');scene.marks.note(260,116);setEmotion('shy')}
     if(action===3){life.speech=0;setMood('sleeping');scene.marks.zzz(246,90)}
   }
+  const vitals=original.publicState(projected,p.now);
+  if(life.mood==='sleeping'&&projected.activity==='rest'&&vitals.activity!=='rest')touched();
+  life.vitals.energy=vitals.energy;life.vitals.valence=vitals.valence;
+  life.vitals.closeness=Math.max(life.vitals.closeness,vitals.closeness);
   if(p.busy)setMood('thinking');
   else if(life.mood!=='sleeping')setMood(life.speech>0?'speaking':'idle');
   life.patting=clock<patUntil;
@@ -58,6 +72,7 @@ api.on('ui.stage',p=>{
   animate.before(m,dt);animate.after(m,dt);
   if(!p.live||p.mini){draw(v,night);scene.step(dt,0)}else if(scene.busy())scene.clear();
   const mood={idle:'陪着你',thinking:'思考中',speaking:'说话中',sleeping:'睡着了'}[life.mood];
-  return {ops,background:night?'#193846':'#32645c',caption:p.char.name+' · '+mood+' · '+summary(care),
+  const mark=renderMark;renderMark=null;
+  return {ops,mark,shortcuts:['/陪伴','/小屋记忆','/主动陪伴'],vitals:{...life.vitals},bubble:p.now<until?notice:'',detail:stats(vitals),background:night?'#193846':'#32645c',caption:p.char.name+' · '+mood+' · '+summary(care),
     buttons:choices.slice(0,3).concat(life.mood==='sleeping'?'唤醒':'休息')};
 });

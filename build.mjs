@@ -3,12 +3,18 @@ import {crc32} from 'node:zlib';
 import {fileURLToPath} from 'node:url';
 process.chdir(fileURLToPath(new URL('.',import.meta.url)));
 const read=f=>fs.readFileSync(f,'utf8').replace(/\r\n/g,'\n');
-const files=['plugin.json','LICENSE','NOTICE','README.md','build.mjs','test.mjs','upstream/stage.js','upstream/scene.js','src/adapter.js','src/cat.js','src/hooks.js'];
+const files=['plugin.json','LICENSE','NOTICE','README.md','build.mjs','test.mjs','upstream/stage.js','upstream/scene.js','src/adapter.js','src/cat.js','src/hooks.js',...["upstream/state.js","upstream/schema.js","upstream/recall-selector.js","upstream/companion_reply.dart","upstream/companion_initiative.dart","upstream/companion_adapt_contract.dart","src/life.js"]];
 const sources=Object.fromEntries(files.map(f=>[f,read(f)]));
 const lines=sources['upstream/stage.js'].split('\n');
 const ranges=[[81,101],[112,187],[729,780],[893,913],[928,1096],[1111,1153],[1156,1232],[1604,1610],[2609,2614]];
 const stage=ranges.map(([a,b])=>lines.slice(a-1,b).join('\n')).join('\n');
-const code=['/*',sources.NOTICE,sources.LICENSE,'*/','module.exports = {setup(api){',sources['src/adapter.js'],sources['upstream/scene.js'],stage,sources['src/cat.js'],sources['src/hooks.js'],'}};'].join('\n');
+// Package original ESM modules inside a QuickJS closure, leaving their algorithms intact.
+const bridge=['state.js','schema.js','recall-selector.js'].map(name=>sources['upstream/'+name]
+  .replace(/^import .*$/gm,'').replace(/^export /gm,'')).join('\n');
+const dart=sources['upstream/companion_reply.dart'];
+const table=name=>Object.fromEntries([...dart.split('const _'+name+' = {')[1].split('};')[0].matchAll(/'([^']+)': '([^']+)'/g)].map(m=>m.slice(1)));
+const marks=JSON.stringify({emotions:table('emotions'),actions:table('actions')});
+const code=['/*',sources.NOTICE,sources.LICENSE,'*/','module.exports = {setup(api){',sources['src/adapter.js'],sources['upstream/scene.js'],stage,'const original=(()=>{const structuredClone=x=>JSON.parse(JSON.stringify(x)),Buffer={byteLength:s=>encodeURIComponent(s).replace(/%../g,1).length};',bridge,'return {applyEvent,initialState,publicState,advanceState,selectRecallContext,validMemory,normalizeRecallText};})();','const marks='+marks+';',sources['src/life.js'],sources['src/cat.js'],sources['src/hooks.js'],'}};'].join('\n');
 export function pack(entries){
   const chunks=[],directory=[];
   let offset=0;
