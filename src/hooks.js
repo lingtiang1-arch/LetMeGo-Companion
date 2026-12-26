@@ -9,35 +9,50 @@ function summary(c){return '今日互动 '+c.count+' 次'+(choices[c.action]?' �
 api.on('chat.command',command);
 api.on('prompt.sections',p=>{
   if(!p.inStage)return;
+  if(storyQuery?.chat===p.chat.id){
+    const text='【本轮回答依据】用户问离开后你独自在小屋做了什么。请用第一人称回答，照这段小屋日记讲具体的事，不要写成一起聊天。只说这段经历。\n我'+storyQuery.text;
+    return {sections:[...(p.sections||[]),{id:api.id,priority:490,text}]};
+  }
   const c=readCare(p),v=original.publicState(readLife(p),p.now);
   const context=['陪伴小屋 · '+stats(v)+'。保留角色设定。'];
+  const state=readLife(p);
+  if(state.lastSolo===state.anchorAt&&state.lastSolo&&v.activity!=='idle')
+    context.push('你自己正在'+({snack:'吃零食',rest:'休息',play:'玩耍'}[v.activity])+'，与用户互动分开。');
   if(c.chat===p.chat.id&&choices[c.action]&&p.now>=c.at&&p.now-c.at<300000)
     context.push('用户刚与你进行了「'+choices[c.action]+'」互动。');
-  const recalled=original.selectRecallContext(memories(),p.now);
-  if(recalled.text)context.push(recalled.text);
+  const recalled=recall(p);
+  if(recalled)context.push(recalled);
+  const last=diary().entries[0];
+  if(last&&p.now>=last.at&&p.now-last.at<86400000)context.push('虚构的小屋日常，仅角色自己经历，用户没有参与。'+last.text);
   if(room===p.chat.id&&p.now<until&&notice.endsWith('？'))context.push('你刚才主动说过「'+notice+'」');
   context.push('回复末尾附上符合语气的[表情:开心][动作:点头]。表情任选平静、开心、害羞、难过、生气、惊讶、疑惑、得意、困、担心，动作任选点头、摇头、歪头、挥手、抬头、低头。');
   return {sections:[...(p.sections||[]),{id:api.id,priority:45,text:context.join('\n')}]};
 });
 api.on('turn.reply',p=>{
   if(!p.inStage||room!==p.chat.id)return;
+  if(candidate?.chat===p.chat.id)waiting={...candidate,at:p.now};
+  candidate=null;
   touched();life.speech=clamp(p.text.length*.09,.6,5);
   renderMark=expression(p);setEmotion(renderMark.emotion);playAction(renderMark.action);until=0;
+  if(storyQuery?.chat===p.chat.id)flash('小屋日记 · '+storyQuery.text,p,15000);
+  storyQuery=null;
 });
 api.on('ui.stage',p=>{
   ops=[];
+  let bondEvent=false;
+  rapport=Number.isFinite(p.meters?.rapport)?p.meters.rapport:null;
   const e=p.event||{},tod=timeOfDay(new Date(p.now).getHours()),night=tod==='night';
   const open=e.kind==='open'||room!==p.chat.id;
   if(open){
-    room=p.chat.id;scene.clear();scene.resize();prev=p.elapsed;
+    candidate=waiting=storyQuery=null;room=p.chat.id;scene.clear();scene.resize();prev=p.elapsed;
     Object.assign(life,{mood:'idle',pointer:null,patting:false,speech:0,sleep:0,pat:0,tailKick:0});
     life.actions.clear();life.face.clear();patUntil=0;touched();setEmotion('calm');
   }
   if(open||care?.day!==p.day)care=readCare(p);
   if(open){
-    projected=readLife(p);renderMark=null;welcome(p,true);affect(p,'visit');
+    projected=readLife(p);renderMark=null;welcome(p,true);routine(p,true);affect(p,'visit');
     if(original.publicState(projected,p.now).activity==='rest')setMood('sleeping');
-  }else welcome(p,false);
+  }else {routine(p,false);welcome(p,false)}
   if(open||daylight!==tod||REDUCED!==p.reduced){
     daylight=document.documentElement.dataset.tod=tod;REDUCED=p.reduced;
     scene.configure({night,reducedMotion:REDUCED});
@@ -54,7 +69,9 @@ api.on('ui.stage',p=>{
     touched();
     care={day:p.day,count:(Number(care.count)||0)+1,action,at:p.now,chat:p.chat.id};
     until=0;commit('care',care,p);
-    if(!affect(p,actionKinds[action])&&until===0)flash('互动已记录，冷却期间不重复加成',p,2400);
+    const accepted=affect(p,actionKinds[action]);
+    bondEvent=accepted&&[0,1,2,5,7].includes(action);
+    if(!accepted&&until===0)flash('互动已记录，冷却期间不重复加成',p,2400);
     if(action===0){patUntil=clock+970;scene.marks.hearts(180,90);playAction('nodSmall');setEmotion('happy')}
     if(action===1){scene.marks.snack([70,285],mouthOnScreen(),'#e89d45');life.speech=1;playAction('nodSmall');setEmotion('happy')}
     if(action===2){life.tailKick=1;playAction('sway');scene.marks.note(260,116);setEmotion('shy')}
@@ -72,7 +89,9 @@ api.on('ui.stage',p=>{
   animate.before(m,dt);animate.after(m,dt);
   if(!p.live||p.mini){draw(v,night);scene.step(dt,0)}else if(scene.busy())scene.clear();
   const mood={idle:'陪着你',thinking:'思考中',speaking:'说话中',sleeping:'睡着了'}[life.mood];
+  wander(p,vitals);
+  const extract=requestMemory(p);
   const mark=renderMark;renderMark=null;
-  return {ops,mark,shortcuts:['/陪伴','/小屋记忆','/主动陪伴'],vitals:{...life.vitals},bubble:p.now<until?notice:'',detail:stats(vitals),background:night?'#193846':'#32645c',caption:p.char.name+' · '+mood+' · '+summary(care),
+  return {ops,mark,bondEvent,extract,shortcuts:['/陪伴','/小屋记忆','/主动陪伴','/小屋日记'],vitals:{...life.vitals},bubble:p.now<until?notice:'',detail:stats(vitals)+(rapport===null?'':' · 酒馆好感 '+rapport),background:night?'#193846':'#32645c',caption:p.char.name+' · '+mood+' · '+summary(care),
     buttons:choices.slice(0,3).concat(life.mood==='sleeping'?'唤醒':'休息')};
 });

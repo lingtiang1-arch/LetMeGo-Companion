@@ -37,36 +37,42 @@ function welcome(p,open){
     const next={...book,last:p.now};
     if(commit('initiative',next,p)){
       book=next;
-      flash((p.hour<10?'早安':p.hour<18?'午安':'晚上好')+(projected.closeness>=.03?'，老朋友，今天想聊点什么？':'，来坐一会儿吧。'),p);
+      flash((p.hour<10?'早安':p.hour<18?'午安':'晚上好')+((rapport>=60||projected.closeness>=.03)?'，老朋友，今天想聊点什么？':'，来坐一会儿吧。'),p);
     }
   }
   if(invited||p.now-lastQuiet<pace[2]*1000||life.mood==='sleeping')return;
   const at=book.at.filter(t=>p.now-t<86400000);
   if(at.length>=pace[0]||p.now-(at.at(-1)||0)<pace[1]*60000)return;
-  invited=true;
+  invited=true;nextIdle=p.now+45000;
   const next={...book,at:[...at,p.now]};
   if(commit('initiative',next,p)){
     book=next;
-    const text=projected.energy<.5?'忙了这么久，陪我歇一会儿好吗？':projected.closeness>=.03?'还想和你多待一会儿，今天过得怎么样？':'要不要一起玩一会儿？';
+    const text=projected.energy<.5?'忙了这么久，陪我歇一会儿好吗？':(rapport>=60||projected.closeness>=.03)?'还想和你多待一会儿，今天过得怎么样？':'要不要一起玩一会儿？';
     flash(text,p,15000);playAction('tilt');renderMark={emotion:'happy',action:'tilt'};
   }
 }
 function memories(){return api.storage.get('memories',[])}
-function editMemory(arg,p){
+function editMemory(arg,p,auto=false){
+  if(['自动开启','自动关闭'].includes(arg)){
+    const yes=arg==='自动开启';
+    if(yes&&!p.canExtract)return '请先升级酒馆并授权舞台、面板、聊天、提示词、存储和记忆提取';
+    candidate=waiting=null;
+    return commit('automatic',yes,p)?yes?'已开启，每轮至多额外调用当前模型一次，可能计费。':'已关闭，已保存的记忆保留。':'无法保存';
+  }
   const rows=memories().slice(),match=arg.match(/^(删除|修改|置顶|取消置顶)\s+(\d+)(?:\s+(.+))?$/u);
   if(!arg||/^查看(?:\s+\d+)?$/.test(arg)){
     const pages=Math.max(1,Math.ceil(rows.length/3));
     const page=Math.min(pages,Math.max(1,Number(arg.split(/\s+/)[1])||1));
     const offset=(page-1)*3;
-    return '记忆 '+rows.length+' 条 · 第 '+page+'/'+pages+' 页\n'+rows.slice(offset,offset+3).map((m,i)=>(offset+i+1)+'. '+(m.pinned?'★ ':'')+m.text).join('\n')+
-      '\n/小屋记忆 查看 页码 ｜ 记住 内容 ｜ 修改 编号 新内容 ｜ 删除 编号 ｜ 置顶 编号 ｜ 取消置顶 编号';
+    return '记忆 '+rows.length+' 条 · 第 '+page+'/'+pages+' 页\n'+rows.slice(offset,offset+3).map((m,i)=>(offset+i+1)+'. '+(m.pinned?'★ ':'')+(m.source.kind==='auto'?'[AI] ':'')+m.text).join('\n')+
+      '\n/小屋记忆 查看 页码 ｜ 记住 内容 ｜ 修改 编号 新内容 ｜ 删除 编号 ｜ 置顶 编号 ｜ 取消置顶 编号\n/小屋记忆 自动开启 或 自动关闭（当前'+(api.storage.get('automatic',false)?'开':'关')+'）。开启后会把候选原句额外发给当前模型，可能计费。';
   }
   const index=match?Number(match[2])-1:rows.length;
   if(match&&!rows[index])return '编号不存在';
   if(match&&match[1]!=='修改'){
     if(match[3])return '请只输入操作和编号';
     if(match[1]==='删除')rows.splice(index,1);
-    else rows[index]={...rows[index],pinned:match[1]==='置顶',updatedAt:p.now};
+    else rows[index]={...rows[index],pinned:match[1]==='置顶',updatedAt:Math.max(rows[index].createdAt,p.now)};
   }else{
     const text=original.normalizeRecallText(match?match[3]||'':arg.replace(/^记住\s+/, ''));
     if(!match&&!/^记住\s+/.test(arg))return '使用 /小屋记忆 记住 内容';
@@ -74,13 +80,19 @@ function editMemory(arg,p){
     if(!match&&rows.length>=48)return '已满 48 条，请先整理';
     const id='xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g,()=>Math.floor(Math.random()*16).toString(16));
     const item={...(rows[index]||{id,kind:'fact',keywords:[],source:{kind:'manual'},expiresAt:null,pinned:false,createdAt:p.now}),text,updatedAt:p.now};
+    item.source={kind:'manual'};item.updatedAt=Math.max(item.createdAt,p.now);
     if(!text||!original.validMemory(item,true))return '请输入 1 到 512 个有效字符';
+    if(auto){item.source={kind:'auto'};item.kind=/喜欢|偏爱|讨厌|习惯/.test(text)?'preference':'fact'}
     rows[index]=item;
   }
   return commit('memories',rows,p)?'已保存，共 '+rows.length+' 条记忆':'保存失败，请检查容量和权限';
 }
 function command(p){
   const name=p.cmd.replace(/^\//,''),arg=(p.args||'').trim();
+  if(name==='小屋日记'){
+    const entries=diary().entries;
+    return {text:'小屋日记 · 离开半小时后重返小屋会生成故事\n'+entries.map(x=>x.day+' · 离开 '+x.minutes+' 分钟\n'+x.text).join('\n')};
+  }
   if(!['陪伴','主动陪伴','小屋记忆'].includes(name))return;
   if(name==='小屋记忆')return {text:editMemory(arg,p)};
   if(name==='主动陪伴'){
@@ -90,7 +102,7 @@ function command(p){
     book=next;until=0;lastQuiet=p.now;return {text:'主动陪伴已设为'+arg};
   }
   return {text:summary(readCare(p))+'\n'+stats(original.publicState(readLife(p),p.now))+
-    '\n/小屋记忆 查看或编辑本角色的已确认记忆\n/主动陪伴 调整频率。记忆只加入小屋的模型请求。'};
+    '\n/小屋记忆 查看或编辑本角色的记忆与自动提取设置\n/主动陪伴 调整频率。记忆只加入小屋的模型请求。'};
 }
 function expression(p){
   const text=p.text||'',s=p.status?.mood||text;

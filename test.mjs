@@ -84,3 +84,74 @@ for(let i=0;i<14;i++)run('记住 第'+i+'条',newer);
 assert.match(run('查看 5',newer),/14\. 第13条/);
 assert.equal(build(newer).match(/"kind":"fact"/g).length,12);
 console.log('OK: old data, cooldown, six-hour growth, night, silence, recall limit, isolated storage, refusal to save, reply marks');
+
+const cache=new Map(),host=boot(cache),quote='我最喜欢吃芒果布丁';
+const frame=(time,extra={})=>host['ui.stage']({...p,canExtract:true,now:p.now+time,elapsed:time,quiet:true,hour:12,event:null,...extra});
+const toggled=args=>host['chat.command']({...p,cmd:'小屋记忆',args,canExtract:true}).text;
+frame(0,{event:open});
+function exchange(text,time=1){
+  host['turn.user']({...p,canExtract:true,text});
+  host['turn.reply']({...p,text:'好的。',now:p.now+time});
+  return frame(time).extract;
+}
+assert.equal(exchange(quote),undefined);
+assert.match(toggled('自动开启'),/已开启/);
+for(const s of ['如果我喜欢红茶','我喜欢的密码是abc','我最喜欢听“他说”','我最喜欢什么？'])assert.equal(exchange(s),undefined);
+const job=exchange(quote);
+assert.equal(job.quote,quote);
+assert.ok(job.instruction.startsWith('你替伙伴小屋'));
+assert.equal(frame(2).extract,undefined);
+frame(3,{extraction:{quote:'虚构',result:'match'}});
+assert.doesNotMatch(build(host),/布丁/);
+frame(4,{extraction:{quote,result:'match'}});
+assert.match(build(host),/未经确认.*芒果布丁/);
+assert.equal(exchange(quote),undefined);
+assert.match(toggled('查看'),/\[AI\]/);
+toggled('修改 1 我爱蓝莓');
+assert.match(build(host),/用户已确认/);
+assert.doesNotMatch(build(host),/布丁/);
+exchange(quote);
+toggled('自动关闭');
+frame(5,{extraction:{quote,result:'match'}});
+assert.doesNotMatch(build(host),/布丁/);
+const later=6*3600000;
+frame(later,{event:open});
+assert.equal(cache.get('daily').entries.length,1);
+frame(later+500,{event:open});
+assert.equal(cache.get('daily').entries.length,1);
+assert.ok(!frame(later+501,{event:{kind:'button',index:3}}).bondEvent);
+frame(later+520,{event:{kind:'button',index:3}});
+assert.equal(frame(later+601,{event:pet}).bondEvent,true);
+assert.equal(frame(later+602,{event:pet}).bondEvent,false);
+const prior=structuredClone(cache.get('vitals'));
+frame(later+800,{busy:true});
+frame(later+900);
+const idle=frame(later+18500);
+assert.match(idle.bubble,/小屋日常/);
+assert.ok(idle.mark.action&&!idle.bondEvent);
+assert.deepEqual(cache.get('vitals'),prior);
+assert.equal(frame(later+220000,{hour:23}).mark,null);
+console.log('OK: automatic evidence, cancellation, correction, diary, touch, autonomous behavior');
+
+for(const [energy,activity] of [[.25,'rest'],[.51,'snack'],[.9,'play']]){
+  const data=new Map(),solo=boot(data);
+  step(0,open,solo);
+  data.get('vitals').energy=energy;
+  step(1,open,solo);
+  const saved=structuredClone(data.get('vitals'));
+  const result=step(13000,null,solo);
+  const changed=data.get('vitals');
+  assert.equal(changed.activity,activity);
+  assert.equal(changed.closeness,saved.closeness);
+  assert.equal(changed.lastGainAt,saved.lastGainAt);
+  assert.deepEqual(changed.lastEvents,saved.lastEvents);
+  assert.equal(result.bondEvent,false);
+}
+console.log('OK: solo care without rewards');
+
+host['turn.user']({...p,now:p.now+later+230000,text:'我不在的时候，你做了什么？'});
+const question={...p,now:p.now+later+230001,sections:[]};
+assert.match(host['prompt.sections'](question).sections[0].text,/本轮回答依据/);
+host['turn.reply']({...question,text:'我记得。'});
+assert.ok(frame(later+230002).bubble.includes(cache.get('daily').entries[0].text));
+assert.doesNotMatch(host['prompt.sections'](question).sections[0].text,/本轮回答依据/);

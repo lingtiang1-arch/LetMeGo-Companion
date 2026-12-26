@@ -3,7 +3,7 @@ import {crc32} from 'node:zlib';
 import {fileURLToPath} from 'node:url';
 process.chdir(fileURLToPath(new URL('.',import.meta.url)));
 const read=f=>fs.readFileSync(f,'utf8').replace(/\r\n/g,'\n');
-const files=['plugin.json','LICENSE','NOTICE','README.md','build.mjs','test.mjs','upstream/stage.js','upstream/scene.js','src/adapter.js','src/cat.js','src/hooks.js',...["upstream/state.js","upstream/schema.js","upstream/recall-selector.js","upstream/companion_reply.dart","upstream/companion_initiative.dart","upstream/companion_adapt_contract.dart","src/life.js"]];
+const files=['plugin.json','LICENSE','NOTICE','README.md','build.mjs','test.mjs','upstream/stage.js','upstream/scene.js','src/adapter.js','src/cat.js','src/hooks.js',...["upstream/state.js","upstream/schema.js","upstream/recall-selector.js","upstream/companion_reply.dart","upstream/companion_initiative.dart","upstream/companion_adapt_contract.dart","src/life.js","src/daily.js","upstream/companion_memory_rules.dart"]];
 const sources=Object.fromEntries(files.map(f=>[f,read(f)]));
 const lines=sources['upstream/stage.js'].split('\n');
 const ranges=[[81,101],[112,187],[729,780],[893,913],[928,1096],[1111,1153],[1156,1232],[1604,1610],[2609,2614]];
@@ -14,7 +14,8 @@ const bridge=['state.js','schema.js','recall-selector.js'].map(name=>sources['up
 const dart=sources['upstream/companion_reply.dart'];
 const table=name=>Object.fromEntries([...dart.split('const _'+name+' = {')[1].split('};')[0].matchAll(/'([^']+)': '([^']+)'/g)].map(m=>m.slice(1)));
 const marks=JSON.stringify({emotions:table('emotions'),actions:table('actions')});
-const code=['/*',sources.NOTICE,sources.LICENSE,'*/','module.exports = {setup(api){',sources['src/adapter.js'],sources['upstream/scene.js'],stage,'const original=(()=>{const structuredClone=x=>JSON.parse(JSON.stringify(x)),Buffer={byteLength:s=>encodeURIComponent(s).replace(/%../g,1).length};',bridge,'return {applyEvent,initialState,publicState,advanceState,selectRecallContext,validMemory,normalizeRecallText};})();','const marks='+marks+';',sources['src/life.js'],sources['src/cat.js'],sources['src/hooks.js'],'}};'].join('\n');
+const prompt=sources['upstream/companion_memory_rules.dart'].split("const companionMemoryExtractionPrompt = r'''\n")[1].split('\n')[0]+'值得长期记录时逐字提取这句话，放在引号里。不值得记录时输出无。';
+const code=['/*',sources.NOTICE,sources.LICENSE,'*/','module.exports = {setup(api){',sources['src/adapter.js'],sources['upstream/scene.js'],stage,'const original=(()=>{const structuredClone=x=>JSON.parse(JSON.stringify(x)),Buffer={byteLength:s=>encodeURIComponent(s).replace(/%../g,1).length};',bridge,'return {applyEvent,initialState,publicState,advanceState,selectRecallContext,validMemory,normalizeRecallText};})();','const marks='+marks+';','const memoryPrompt='+JSON.stringify(prompt)+';',sources['src/life.js'],sources['src/daily.js'],sources['src/cat.js'],sources['src/hooks.js'],'}};'].join('\n');
 export function pack(entries){
   const chunks=[],directory=[];
   let offset=0;
