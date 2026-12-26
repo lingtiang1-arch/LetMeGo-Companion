@@ -24,7 +24,7 @@ function affect(p,kind){
 function stats(v){
   const percent=x=>Math.round(x*100);
   const level=BOND_STEPS.filter(x=>v.closeness>=x).length;
-  return phaseNames[level]+' · 亲密 '+percent(v.closeness)+' · 精力 '+percent(v.energy)+' · 心情 '+percent(v.valence);
+  return '亲密 '+percent(v.closeness)+' · 精力 '+percent(v.energy)+' · 心情 '+percent(v.valence);
 }
 function logbook(){return api.storage.get('initiative',{pace:'偶尔',at:[],last:0})}
 function welcome(p,open){
@@ -48,7 +48,7 @@ function welcome(p,open){
   if(commit('initiative',next,p)){
     book=next;
     const text=projected.energy<.5?'忙了这么久，陪我歇一会儿好吗？':(rapport>=60||projected.closeness>=.03)?'还想和你多待一会儿，今天过得怎么样？':'要不要一起玩一会儿？';
-    flash(text,p,15000);playAction('tilt');renderMark={emotion:'happy',action:'tilt'};
+    flash(inviteLine(p,text),p,15000);playAction('tilt');renderMark={emotion:'happy',action:'tilt'};
   }
 }
 function memories(){return api.storage.get('memories',[])}
@@ -101,7 +101,7 @@ function command(p){
     if(!commit('initiative',next,p)) return {text:'无法保存'};
     book=next;until=0;lastQuiet=p.now;return {text:'主动陪伴已设为'+arg};
   }
-  return {text:summary(readCare(p))+'\n'+stats(original.publicState(readLife(p),p.now))+
+  return {text:relationText()+'\n'+summary(readCare(p))+'\n'+stats(original.publicState(readLife(p),p.now))+
     '\n/小屋记忆 查看或编辑本角色的记忆与自动提取设置\n/主动陪伴 调整频率。记忆只加入小屋的模型请求。'};
 }
 function expression(p){

@@ -15,7 +15,7 @@ function choose(p){
     !/[吗呢吧]$|可以|能不能|是不是|你说|请你|请帮|觉得|可能|也许/.test(x));
   if(quote&&!memories().some(m=>m.text===quote))candidate={quote,chat:p.chat.id};
 }
-api.on('turn.user',choose);
+api.on('turn.user',p=>{consider(p);choose(p)});
 function requestMemory(p){
   if(!p.canExtract||!p.inStage||!waiting||p.chat.id!==waiting.chat)return;
   if(p.now-waiting.at>90000){waiting=null;return}
@@ -52,6 +52,11 @@ let journal,lastCheck=0,nextIdle=0,rapport=null;
 function diary(){return api.storage.get('daily',{seen:0,entries:[]})}
 function story(p,from){
   const gap=p.now-from,parts=[];
+  const previous=journal.entries[0]?.text||'';
+  const follow=[['纸船','把窗台的纸船放进水盆试航'],['薄荷','摘了一片薄荷叶夹进书里'],['书架','在整齐的书架上挑了一本旅行记'],['月亮','给那幅月亮添了几颗星星'],['旅行记','照着旅行记画了一张小地图'],['茶','洗干净茶杯，摆好茶具']];
+  const sequel=follow.find(([key])=>previous.includes(key));
+  if(sequel)parts.push(sequel[1]);
+  if(projected.lastSolo&&from-projected.lastSolo<1800000&&projected.activity==='rest')parts.push('睡醒后伸了个懒腰');
   const n=gap>72*hourMs?3:gap>=4*hourMs?2:1;
   for(let i=1;i<=n;i++){
     const time=from+Math.floor(gap*i/(n+1)),h=new Date(time).getHours();
@@ -88,7 +93,7 @@ function wander(p,v){
   nextIdle=p.now+({活跃:45000,经常:90000,偶尔:180000}[book.pace]||180000);
   // A solo activity uses upstream energy, mood and duration only. It cannot
   // grant relationship points, change human cooldowns or count as a visit.
-  const solo=v.energy<.4?'rest':v.energy<.62?'snack':v.energy>.83?'play':null;
+  const solo=v.energy<.4?'rest':v.energy<.62?'snack':(v.energy>.83||bond?.tier>=3&&v.energy>.77)?'play':null;
   if(solo&&v.activity==='idle'&&p.now-(projected.lastSolo||0)>=1800000){
     const state=original.advanceState(projected,p.now),effect=original.applyEvent(state,solo,p.now);
     if(effect){

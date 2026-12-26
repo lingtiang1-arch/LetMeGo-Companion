@@ -1,4 +1,4 @@
-LetMeGo-Companion 1.3.0 (2026-12-26) | AGPL-3.0-only | No warranty
+LetMeGo-Companion 1.5.0 (2026-12-26) | AGPL-3.0-only | No warranty
 Port and original vector art by LetMeGo-Companion contributors.
 Includes DSH Go Companion by ccch1mneyyy and contributors, AGPL-3.0.
 https://github.com/ccch1mneyyy/dsh-Go/tree/8e5304517603f1d873d48cf60efbfec337db7776/app/assets/companion
@@ -29,3 +29,7 @@ single-quote verification instead of the Dart batch protocol. src/daily.js
 uses stage.js idleChoices and state.js projections. Local story templates,
 host interaction receipts and separate automatic recall are additions.
 No background daemon, model, user data or credentials included.
+
+2026-12-26 v1.4.0: src/room.js provides room settings and native move selection. Existing upstream stage commands run inside the separately supplied local pack.
+
+2026-12-26 v1.5.0: upstream packages/dsh_client/lib/src/companion_affinity_store.dart (same revision). Original tier floors extracted by build.mjs. Daily scoring ported from _scoreAffinityDays to src/affinity.js with bounded role storage, visible time deltas, local dates and interaction checks instead of SQLite.

@@ -1,0 +1,26 @@
+// Per-character settings travel with plugin exports, grouped by model fingerprint.
+let desk={},outfit={},modelKey='',pendingMove=null;
+function catalog(p){
+  const e=p.event||{};
+  if(e.kind==='open'||modelKey!==(p.modelKey||'')){
+    modelKey=p.modelKey||'';
+    desk=api.storage.get('roomOptions',{});
+    outfit=api.storage.get('look.'+(modelKey||'default'),{});
+  }
+  if(e.kind==='options'){
+    if(e.room&&commit('roomOptions',e.room,p))desk=e.room;
+    if(e.look&&e.hash===modelKey&&commit('look.'+(modelKey||'default'),e.look,p))outfit=e.look;
+  }
+  const pages={记忆:'小屋记忆',关系:'陪伴',日记:'小屋日记',设置:'主动陪伴'};
+  let panel;
+  if(e.kind==='page'&&Object.hasOwn(pages,e.title)&&p.allowCommands){
+    panel=command({...p,cmd:pages[e.title],args:e.args||''})?.text;
+  }
+  const move=pendingMove;pendingMove=null;
+  return {move,activity:projected.activity,expires:projected.activityUntil,
+    invite:p.now<until&&notice.endsWith('？')?'play':null,
+    ...(e.kind?{desk,outfit,pages:Object.keys(pages),panel}:{})};
+}
+function ownMoves(){
+  return Object.values(outfit.names||{}).filter(x=>x.enabled&&x.label&&/^[\u3400-\u9fffA-Za-z0-9_-]{1,16}$/.test(x.label));
+}

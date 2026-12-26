@@ -16,6 +16,10 @@ api.on('prompt.sections',p=>{
   const c=readCare(p),v=original.publicState(readLife(p),p.now);
   const context=['陪伴小屋 · '+stats(v)+'。保留角色设定。'];
   const state=readLife(p);
+  if(bond){
+    context.push('关系阶段「'+ranks[bond.tier]+'」。'+(bond.tier>=3?'语气熟悉，尊重边界。':'循序渐进，不假定亲密。'));
+    if(link)context.push('信任 '+link.trust+'，亲密 '+link.close+'，依赖 '+link.depend+'。'+(link.trust>=60?'可以坦诚分享自己的心情。':'尊重隐私，避免追问。')+(link.close>=60?'自然表达关心。':'保持舒适距离。')+(link.depend>=60?'鼓励自主，不施压。':''));
+  }
   if(state.lastSolo===state.anchorAt&&state.lastSolo&&v.activity!=='idle')
     context.push('你自己正在'+({snack:'吃零食',rest:'休息',play:'玩耍'}[v.activity])+'，与用户互动分开。');
   if(c.chat===p.chat.id&&choices[c.action]&&p.now>=c.at&&p.now-c.at<300000)
@@ -26,12 +30,16 @@ api.on('prompt.sections',p=>{
   if(last&&p.now>=last.at&&p.now-last.at<86400000)context.push('虚构的小屋日常，仅角色自己经历，用户没有参与。'+last.text);
   if(room===p.chat.id&&p.now<until&&notice.endsWith('？'))context.push('你刚才主动说过「'+notice+'」');
   context.push('回复末尾附上符合语气的[表情:开心][动作:点头]。表情任选平静、开心、害羞、难过、生气、惊讶、疑惑、得意、困、担心，动作任选点头、摇头、歪头、挥手、抬头、低头。');
+  const labels=ownMoves().map(x=>'['+(x.type==='emotion'?'表情':'动作')+':'+x.label+']');
+  if(labels.length)context.push('也可按语境使用模型专属标记 '+labels.join(' '));
   return {sections:[...(p.sections||[]),{id:api.id,priority:45,text:context.join('\n')}]};
 });
 api.on('turn.reply',p=>{
   if(!p.inStage||room!==p.chat.id)return;
   if(candidate?.chat===p.chat.id)waiting={...candidate,at:p.now};
   candidate=null;
+  delivered(p);
+  pendingMove=ownMoves().find(x=>p.text.includes('['+(x.type==='emotion'?'表情':'动作')+':'+x.label+']'));
   touched();life.speech=clamp(p.text.length*.09,.6,5);
   renderMark=expression(p);setEmotion(renderMark.emotion);playAction(renderMark.action);until=0;
   if(storyQuery?.chat===p.chat.id)flash('小屋日记 · '+storyQuery.text,p,15000);
@@ -48,6 +56,7 @@ api.on('ui.stage',p=>{
     Object.assign(life,{mood:'idle',pointer:null,patting:false,speech:0,sleep:0,pat:0,tailKick:0});
     life.actions.clear();life.face.clear();patUntil=0;touched();setEmotion('calm');
   }
+  pulse(p,open);
   if(open||care?.day!==p.day)care=readCare(p);
   if(open){
     projected=readLife(p);renderMark=null;welcome(p,true);routine(p,true);affect(p,'visit');
@@ -70,6 +79,7 @@ api.on('ui.stage',p=>{
     care={day:p.day,count:(Number(care.count)||0)+1,action,at:p.now,chat:p.chat.id};
     until=0;commit('care',care,p);
     const accepted=affect(p,actionKinds[action]);
+    if(accepted)recordContact(p,actionKinds[action]);
     bondEvent=accepted&&[0,1,2,5,7].includes(action);
     if(!accepted&&until===0)flash('互动已记录，冷却期间不重复加成',p,2400);
     if(action===0){patUntil=clock+970;scene.marks.hearts(180,90);playAction('nodSmall');setEmotion('happy')}
@@ -80,7 +90,7 @@ api.on('ui.stage',p=>{
   const vitals=original.publicState(projected,p.now);
   if(life.mood==='sleeping'&&projected.activity==='rest'&&vitals.activity!=='rest')touched();
   life.vitals.energy=vitals.energy;life.vitals.valence=vitals.valence;
-  life.vitals.closeness=Math.max(life.vitals.closeness,vitals.closeness);
+  life.vitals.closeness=Math.max(life.vitals.closeness,vitals.closeness,bond.score/1000000);
   if(p.busy)setMood('thinking');
   else if(life.mood!=='sleeping')setMood(life.speech>0?'speaking':'idle');
   life.patting=clock<patUntil;
@@ -92,6 +102,6 @@ api.on('ui.stage',p=>{
   wander(p,vitals);
   const extract=requestMemory(p);
   const mark=renderMark;renderMark=null;
-  return {ops,mark,bondEvent,extract,shortcuts:['/陪伴','/小屋记忆','/主动陪伴','/小屋日记'],vitals:{...life.vitals},bubble:p.now<until?notice:'',detail:stats(vitals)+(rapport===null?'':' · 酒馆好感 '+rapport),background:night?'#193846':'#32645c',caption:p.char.name+' · '+mood+' · '+summary(care),
+  return {studio:catalog(p),ops,mark,bondEvent,extract,shortcuts:['/陪伴','/小屋记忆','/主动陪伴','/小屋日记'],vitals:{...life.vitals},bubble:p.now<until?notice:'',detail:ranks[bond.tier]+' · '+stats(vitals)+(rapport===null?'':' · 酒馆好感 '+rapport),background:night?'#193846':'#32645c',caption:p.char.name+' · '+mood+' · '+summary(care),
     buttons:choices.slice(0,3).concat(life.mood==='sleeping'?'唤醒':'休息')};
 });

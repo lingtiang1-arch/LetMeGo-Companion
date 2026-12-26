@@ -155,3 +155,30 @@ assert.match(host['prompt.sections'](question).sections[0].text,/本轮回答依
 host['turn.reply']({...question,text:'我记得。'});
 assert.ok(frame(later+230002).bubble.includes(cache.get('daily').entries[0].text));
 assert.doesNotMatch(host['prompt.sections'](question).sections[0].text,/本轮回答依据/);
+
+for(const [score,name] of [[0,'初见'],[30000,'熟悉'],[100000,'亲近'],[300000,'相伴'],[600000,'知心'],[900000,'默契']]){
+  const ledger=new Map(),h=boot(ledger);
+  step(0,open,h);
+  ledger.get('vitals').closeness=score/1000000;
+  ledger.delete('affinity');
+  const guest=boot(ledger);
+  assert.ok(step(10,open,guest).detail.startsWith(name));
+  assert.equal(ledger.get('affinity').score,score);
+  const chat={...p,turnId:'one',text:'我最近很焦虑，记得问问我。'};
+  for(let i=0;i<2;i++){
+    guest['turn.user'](chat);
+    guest['turn.reply']({...chat,text:'还好吗？'});
+  }
+  assert.equal(ledger.get('affinity').today.chat,1);
+  assert.equal(ledger.get('affinity').today.confide,1);
+  guest['turn.user']({...chat,turnId:'two'});
+  guest['turn.reply']({...chat,turnId:'two',retry:true});
+  assert.equal(ledger.get('affinity').today.chat,1);
+  const later=day=>guest['ui.stage']({...p,elapsed:100,day,event:open,quiet:false});
+  later('2026-12-22');
+  const n=ledger.get('affinity').score;
+  assert.ok(n>score&&n<=score+10000);
+  later('2026-12-22');assert.equal(ledger.get('affinity').score,n);
+  later('2027-02-05');assert.equal(ledger.get('affinity').score,score);
+}
+console.log('OK: six floors, seed, duplicate and retry rejection, daily settlement, absence protection');
