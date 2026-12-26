@@ -182,3 +182,24 @@ for(const [score,name] of [[0,'初见'],[30000,'熟悉'],[100000,'亲近'],[3000
   later('2027-02-05');assert.equal(ledger.get('affinity').score,score);
 }
 console.log('OK: six floors, seed, duplicate and retry rejection, daily settlement, absence protection');
+
+{
+ const store=new Map(), unit=boot(store), cmd=args=>run(args,unit);
+ step(0,open,unit);
+ cmd('记住 我喜欢喝咖啡');cmd('记住 我已经戒掉咖啡了');
+ assert.match(cmd('历史'),/我喜欢喝咖啡/);
+ const render=lastInput=>unit['prompt.sections']({...p,lastInput}).sections.at(-1).text;
+ assert.doesNotMatch(render('咖啡'),/我喜欢喝咖啡/);
+ assert.match(cmd('记住 我已经戒掉咖啡了。'),/不重复/);
+ cmd('记住 我们约好看海');
+ assert.match(cmd('分类 约定'),/看海/);
+ for(let i=0;i<17;i++)cmd('记住 我读过第'+i+'本书');
+ cmd('记住 我喜欢吃芒果布丁');cmd('联想开启');
+ assert.match(render('甜点'),/布丁/);
+ assert.match(render('饮品'),/戒掉咖啡/);
+ const before=JSON.stringify(store.get('memories'));
+ cmd('整理');assert.equal(JSON.stringify(store.get('memories')),before);
+ store.set('roomOptions',{persona:{name:'小禾',callMe:'小舟'}});
+ assert.match(render('早上好'),/小舟/);assert.doesNotMatch(render('你是谁'),/小舟/);
+ console.log('OK: preserved history, corrected preferences, concepts, commitments, profile isolation');
+}

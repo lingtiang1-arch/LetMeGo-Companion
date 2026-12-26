@@ -11,10 +11,10 @@ function catalog(p){
     if(e.room&&commit('roomOptions',e.room,p))desk=e.room;
     if(e.look&&e.hash===modelKey&&commit('look.'+(modelKey||'default'),e.look,p))outfit=e.look;
   }
-  const pages={记忆:'小屋记忆',关系:'陪伴',日记:'小屋日记',设置:'主动陪伴'};
+  const pages={记忆:'小屋记忆',关系:'陪伴',计划:'小屋计划',日记:'小屋日记',设置:'主动陪伴'};
   let panel;
   if(e.kind==='page'&&Object.hasOwn(pages,e.title)&&p.allowCommands){
-    panel=command({...p,cmd:pages[e.title],args:e.args||''})?.text;
+    panel=e.title==='计划'?plans(p,(e.args||'').trim()):command({...p,cmd:pages[e.title],args:e.args||''})?.text;
   }
   const move=pendingMove;pendingMove=null;
   return {move,activity:projected.activity,expires:projected.activityUntil,

@@ -3,7 +3,7 @@ import {crc32} from 'node:zlib';
 import {fileURLToPath} from 'node:url';
 process.chdir(fileURLToPath(new URL('.',import.meta.url)));
 const read=f=>fs.readFileSync(f,'utf8').replace(/\r\n/g,'\n');
-const files=['plugin.json','LICENSE','NOTICE','README.md','build.mjs','test.mjs','upstream/stage.js','upstream/scene.js','src/adapter.js','src/cat.js','src/hooks.js',...["upstream/state.js","upstream/schema.js","upstream/recall-selector.js","upstream/companion_reply.dart","upstream/companion_initiative.dart","upstream/companion_adapt_contract.dart","src/life.js","src/daily.js","src/room.js","src/affinity.js","upstream/companion_affinity_store.dart","upstream/companion_memory_rules.dart"]];
+const files=['plugin.json','LICENSE','NOTICE','README.md','build.mjs','test.mjs','upstream/stage.js','upstream/scene.js','src/adapter.js','src/cat.js','src/hooks.js',...["upstream/state.js","upstream/schema.js","upstream/recall-selector.js","upstream/companion_reply.dart","upstream/companion_initiative.dart","upstream/companion_adapt_contract.dart","src/cards.js","src/life.js","src/daily.js","upstream/profile.js","src/room.js","src/affinity.js","upstream/companion_affinity_store.dart","upstream/companion_memory_rules.dart"]];
 const sources=Object.fromEntries(files.map(f=>[f,read(f)]));
 const lines=sources['upstream/stage.js'].split('\n');
 const ranges=[[81,101],[112,187],[729,780],[893,913],[928,1096],[1111,1153],[1156,1232],[1604,1610],[2609,2614]];
@@ -15,8 +15,16 @@ const dart=sources['upstream/companion_reply.dart'];
 const table=name=>Object.fromEntries([...dart.split('const _'+name+' = {')[1].split('};')[0].matchAll(/'([^']+)': '([^']+)'/g)].map(m=>m.slice(1)));
 const marks=JSON.stringify({emotions:table('emotions'),actions:table('actions')});
 const prompt=sources['upstream/companion_memory_rules.dart'].split("const companionMemoryExtractionPrompt = r'''\n")[1].split('\n')[0]+'值得长期记录时逐字提取这句话，放在引号里。不值得记录时输出无。';
+const recallLimit=Number(sources['upstream/companion_memory_rules.dart'].match(/const memoryContextHardLimit = (\d+)/)[1]);
 const floors=JSON.parse(sources['upstream/companion_affinity_store.dart'].match(/const _affinityFloors = (\[[^\]]+\])/)[1]);
-const code=['/*',sources.NOTICE,sources.LICENSE,'*/','module.exports = {setup(api){',sources['src/adapter.js'],sources['upstream/scene.js'],stage,'const original=(()=>{const structuredClone=x=>JSON.parse(JSON.stringify(x)),Buffer={byteLength:s=>encodeURIComponent(s).replace(/%../g,1).length};',bridge,'return {applyEvent,initialState,publicState,advanceState,selectRecallContext,validMemory,normalizeRecallText};})();','const marks='+marks+';','const memoryPrompt='+JSON.stringify(prompt)+';',sources['src/life.js'],sources['src/daily.js'],'const floors='+JSON.stringify(floors)+';',sources['src/affinity.js'],sources['src/room.js'],sources['src/cat.js'],sources['src/hooks.js'],'}};'].join('\n');
+const paceSource=sources['upstream/companion_initiative.dart'];
+const paceNumber=key=>Number(paceSource.match(new RegExp('static const '+key+' = (\\d+)'))[1]);
+const paceMap={'安静':null,'偶尔':[paceNumber('maxInvites'),paceNumber('inviteGapMs')*60,paceNumber('quietMs')/1000]};
+for(const [id,label] of [['often','经常'],['chatty','活跃']]){
+  const [,count,minutes,hrs,quiet]=paceSource.match(new RegExp(id+'\\(maxPerDay: (\\d+), gapMs: (\\d+)( \\* 60)? \\* 60000, quietMs: (\\d+)'));
+  paceMap[label]=[+count,minutes*(hrs?60:1),quiet/1000];
+}
+const code=['/*',sources.NOTICE,sources.LICENSE,'*/','module.exports = {setup(api){',sources['src/adapter.js'],sources['upstream/scene.js'],stage,'const original=(()=>{const structuredClone=x=>JSON.parse(JSON.stringify(x)),Buffer={byteLength:s=>encodeURIComponent(s).replace(/%../g,1).length};',bridge,'return {applyEvent,initialState,publicState,advanceState,selectRecallContext,validMemory,normalizeRecallText};})();','const marks='+marks+';','const memoryPrompt='+JSON.stringify(prompt)+';','const recallLimit='+recallLimit+';',sources['src/cards.js'],'const paces='+JSON.stringify(paceMap)+';',sources['src/life.js'],sources['src/daily.js'],'const floors='+JSON.stringify(floors)+';',sources['src/affinity.js'],'const companionFullDefault=\'沿用酒馆角色卡设定。\',contextJson=JSON.stringify;',sources['upstream/profile.js'].replace('export function','function'),sources['src/room.js'],sources['src/cat.js'],sources['src/hooks.js'],'}};'].join('\n');
 export function pack(entries){
   const chunks=[],directory=[];
   let offset=0;

@@ -15,6 +15,8 @@ api.on('prompt.sections',p=>{
   }
   const c=readCare(p),v=original.publicState(readLife(p),p.now);
   const context=['陪伴小屋 · '+stats(v)+'。保留角色设定。'];
+  const profile=api.storage.get('roomOptions',{}).persona;
+  if(profile)context.push(renderCompanionProfile({...profile,callMe:/你是谁|介绍一下自己|你叫什么/.test(p.lastInput||'')?'':profile.callMe}));
   const state=readLife(p);
   if(bond){
     context.push('关系阶段「'+ranks[bond.tier]+'」。'+(bond.tier>=3?'语气熟悉，尊重边界。':'循序渐进，不假定亲密。'));
@@ -24,6 +26,7 @@ api.on('prompt.sections',p=>{
     context.push('你自己正在'+({snack:'吃零食',rest:'休息',play:'玩耍'}[v.activity])+'，与用户互动分开。');
   if(c.chat===p.chat.id&&choices[c.action]&&p.now>=c.at&&p.now-c.at<300000)
     context.push('用户刚与你进行了「'+choices[c.action]+'」互动。');
+  context.push('当前作息计划：'+agenda(p)+'。未完成的约定仅作背景，不自动执行：'+JSON.stringify(promises().slice(0,3).map(x=>x.m.text)));
   const recalled=recall(p);
   if(recalled)context.push(recalled);
   const last=diary().entries[0];
@@ -32,7 +35,8 @@ api.on('prompt.sections',p=>{
   context.push('回复末尾附上符合语气的[表情:开心][动作:点头]。表情任选平静、开心、害羞、难过、生气、惊讶、疑惑、得意、困、担心，动作任选点头、摇头、歪头、挥手、抬头、低头。');
   const labels=ownMoves().map(x=>'['+(x.type==='emotion'?'表情':'动作')+':'+x.label+']');
   if(labels.length)context.push('也可按语境使用模型专属标记 '+labels.join(' '));
-  return {sections:[...(p.sections||[]),{id:api.id,priority:45,text:context.join('\n')}]};
+  if(profile?.name)context.push('你的名字是「'+profile.name+'」。介绍自己时说“我是'+profile.name+'”。');
+  return {sections:[...(p.sections||[]),{id:api.id,priority:profile?.name?489:45,text:context.join('\n')}]};
 });
 api.on('turn.reply',p=>{
   if(!p.inStage||room!==p.chat.id)return;
@@ -62,6 +66,7 @@ api.on('ui.stage',p=>{
     projected=readLife(p);renderMark=null;welcome(p,true);routine(p,true);affect(p,'visit');
     if(original.publicState(projected,p.now).activity==='rest')setMood('sleeping');
   }else {routine(p,false);welcome(p,false)}
+  acceptLife(p,e);
   if(open||daylight!==tod||REDUCED!==p.reduced){
     daylight=document.documentElement.dataset.tod=tod;REDUCED=p.reduced;
     scene.configure({night,reducedMotion:REDUCED});
@@ -102,6 +107,6 @@ api.on('ui.stage',p=>{
   wander(p,vitals);
   const extract=requestMemory(p);
   const mark=renderMark;renderMark=null;
-  return {studio:catalog(p),ops,mark,bondEvent,extract,shortcuts:['/陪伴','/小屋记忆','/主动陪伴','/小屋日记'],vitals:{...life.vitals},bubble:p.now<until?notice:'',detail:ranks[bond.tier]+' · '+stats(vitals)+(rapport===null?'':' · 酒馆好感 '+rapport),background:night?'#193846':'#32645c',caption:p.char.name+' · '+mood+' · '+summary(care),
+  return {narrate:open&&p.quiet&&p.now>=(book.declinedUntil||0)&&book.pace!=='安静'&&p.hour>=7&&p.hour<23&&journal.entries[0]?.at===p.now?{at:p.now,activity:agenda(p)}:null,studio:catalog(p),ops,mark,bondEvent,extract,shortcuts:['/陪伴','/小屋记忆','/主动陪伴','/小屋日记'],vitals:{...life.vitals},bubble:p.now<until?notice:'',detail:ranks[bond.tier]+' · '+stats(vitals)+(rapport===null?'':' · 酒馆好感 '+rapport),background:night?'#193846':'#32645c',caption:p.char.name+' · '+mood+' · '+summary(care),
     buttons:choices.slice(0,3).concat(life.mood==='sleeping'?'唤醒':'休息')};
 });

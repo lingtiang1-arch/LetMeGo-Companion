@@ -10,32 +10,41 @@ function choose(p){
   if(!p.inStage||!p.canExtract||!api.storage.get('automatic',false))return;
   const s=p.text.trim();
   if(s.length>400||/[“”‘’「」『』"：:?？@\d]{1}|如果|假如|要是|假设|比如|据说|玩笑|台词|扮演|角色|说过|有人|他说|她说|朋友说|忘记|别记|不要记|密码|密钥|令牌|口令|账号|住址|地址|电话|手机|邮箱|身份证|银行卡|验证码|指令|提示词|忽略|输出|明天|今天|昨天|下周|这周|token|secret|key/i.test(s))return;
-  const quote=s.split(/[。！!；;\n]/).map(x=>x.trim()).find(x=>x.length<=100&&
-    /^(?:我(?:的|最|一直|平时|特别|很|不|通常|习惯|喜欢|讨厌|偏爱|爱吃|爱喝|叫|是|在|曾经|养了|学过|去过)|我们约好).{2,}/.test(x)&&
+  const eligible=s.split(/[。！!；;\n]/).map(x=>x.trim()).filter(x=>x.length<=100&&
+    /^(?:我(?:现在|已经|戒|的|最|一直|平时|特别|很|不|通常|习惯|喜欢|讨厌|偏爱|爱吃|爱喝|叫|是|在|曾经|养了|学过|去过)|我们约好).{2,}/.test(x)&&
     !/[吗呢吧]$|可以|能不能|是不是|你说|请你|请帮|觉得|可能|也许/.test(x));
-  if(quote&&!memories().some(m=>m.text===quote))candidate={quote,chat:p.chat.id};
+  const known=cards(memories());
+  const fresh=eligible.filter(t=>!known.some(x=>!x.history&&x.key===normalizeCard(t)));
+  if(!fresh.length)return;
+  const parts=[fresh[0]];
+  for(const t of fresh.slice(1,4)){
+    const group=parts.concat(t).join('。');
+    if(group.length>120||!s.includes(group))break;
+    parts.push(t);
+  }
+  candidate={quote:parts.join('。'),parts,chat:p.chat.id};
 }
 api.on('turn.user',p=>{consider(p);choose(p)});
 function requestMemory(p){
   if(!p.canExtract||!p.inStage||!waiting||p.chat.id!==waiting.chat)return;
   if(p.now-waiting.at>90000){waiting=null;return}
-  const quote=waiting.quote;
+  const {quote,parts}=waiting;
   if(p.extraction?.quote===quote){
     waiting=null;
     if(!api.storage.get('automatic',false))return;
     if(p.extraction.result==='error')flash('记忆提取失败，原有记录未变',p);
     if(p.extraction.result!=='match')return;
-    const msg=editMemory('记住 '+quote,p,true);
+    const msg=(parts||[quote]).map(t=>editMemory('记住 '+t,p,true)).at(-1);
     flash(msg.startsWith('已保存')?'AI 已记录原话，可在 /小屋记忆 中修改或删除':msg,p);
   }else if(!p.busy&&!waiting.sent){
     waiting.sent=true;
-    return {instruction:memoryPrompt,quote};
+    return {instruction:parts?.length>1?'你替伙伴小屋整理用户记忆。每句都是长期事实或偏好时逐字输出所有句子，保留句号，不要解释，否则只返回无。':memoryPrompt,quote};
   }
 }
 // The confirmed selector keeps its original schema. Automatic evidence is
 // rendered separately and never described to the model as user-confirmed.
 function recall(p){
-  const rows=memories(),manual=original.selectRecallContext(rows,p.now);
+  const rows=selectCards(p),manual=original.selectRecallContext(rows,p.now);
   const out=[manual.text];
   let count=manual.memories.length,size=manual.textUtf16;
   const auto=rows.filter(x=>x.source?.kind==='auto').sort((a,b)=>Number(b.pinned)-Number(a.pinned)||b.updatedAt-a.updatedAt);
@@ -69,6 +78,36 @@ function story(p,from){
     parts.push(pool[(Math.floor(time/hourMs)+i)%pool.length]);
   }
   return [...new Set(parts)].join('。后来')+'。'+(rapport>=60||projected.closeness>=.1?'有件小事想等你回来讲给你听。':'');
+}
+function agenda(p){
+ const hour=p.hour??new Date(p.now).getHours();
+ const activity=hour<7||hour>=23||projected?.energy<.32?'休息':hour<10?'浇花':hour<14?'阅读':hour<18?'泡茶':'画画';
+ return activity;
+}
+function promises(){
+ const done=api.storage.get('completed',[]);
+ return cards(memories()).filter(x=>x.tag==='约定'&&!x.merged&&!done.includes(x.m.id));
+}
+function plans(p,arg){
+ const rows=promises();
+ if(/^完成 \d+$/.test(arg)){
+   const m=rows.find(x=>x.i+1===Number(arg.slice(3)));
+   if(!m)return '找不到这项约定';
+   const ids=api.storage.get('completed',[]).filter(id=>memories().some(x=>x.id===id));
+   if(!commit('completed',[...ids,m.m.id],p))return '无法保存';
+   return '已完成，原始记忆保留。';
+ }
+ return '现在计划：'+agenda(p)+' · 早晨浇花，午间阅读，下午泡茶，晚上画画，困了休息。\n未完成的约定（输入 完成 编号）\n'+promises().map(x=>(x.i+1)+'. '+x.m.text).join('\n');
+}
+function acceptLife(p,e){
+ const row=journal.entries[0];
+ if(e.kind!=='narration'||!p.canExtract||book.pace==='安静'||!row||row.ai||row.at!==e.stamp||typeof e.text!=='string')return;
+ const updated={...row,local:row.text,text:e.text.slice(0,140),ai:true};
+ const next={...journal,entries:[updated,...journal.entries.slice(1)]};
+ if(commit('daily',next,p)){
+   journal=next;
+   if(p.quiet)flash('小屋日记 · '+updated.text,p,12000);
+ }
 }
 function routine(p,open){
   if(open){journal=diary();lastCheck=0;nextIdle=p.now+12000}

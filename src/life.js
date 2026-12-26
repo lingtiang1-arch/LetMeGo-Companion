@@ -1,6 +1,6 @@
 // DSH Go bridge state and confirmed memory selector are bundled by build.mjs.
 // Pace and night boundaries follow companion_initiative.dart. Foreground rooms only.
-const paces={'安静':null,'偶尔':[2,360,45],'经常':[6,120,30],'活跃':[12,30,20]};
+// Initiative pacing is read from upstream at build time.
 const actionKinds=['pet','snack','play','rest','wake','pet','pet','pet','pet'];
 const phaseNames=['初见','熟悉','亲近','相伴'];
 let projected,book,lastQuiet=0,invited=false,notice='',until=0,renderMark=null;
@@ -32,6 +32,7 @@ function welcome(p,open){
   if(open){book=logbook();invited=false;lastQuiet=p.now;until=0}
   if(!p.quiet||p.event||!day||p.busy)lastQuiet=p.now;
   const pace=paces[book.pace];
+  if(p.now<(book.declinedUntil||0))return;
   if(!pace||!day||p.busy||!p.quiet)return;
   if(open&&p.now-book.last>=1800000){
     const next={...book,last:p.now};
@@ -47,7 +48,8 @@ function welcome(p,open){
   const next={...book,at:[...at,p.now]};
   if(commit('initiative',next,p)){
     book=next;
-    const text=projected.energy<.5?'忙了这么久，陪我歇一会儿好吗？':(rapport>=60||projected.closeness>=.03)?'还想和你多待一会儿，今天过得怎么样？':'要不要一起玩一会儿？';
+    const reminder=promises()[0];
+    const text=reminder?'还记得「'+reminder.m.text.slice(0,36)+'」，想接着聊聊吗？':projected.energy<.5?'忙了这么久，陪我歇一会儿好吗？':(rapport>=60||projected.closeness>=.03)?'还想和你多待一会儿，今天过得怎么样？':'要不要一起玩一会儿？';
     flash(inviteLine(p,text),p,15000);playAction('tilt');renderMark={emotion:'happy',action:'tilt'};
   }
 }
@@ -59,13 +61,15 @@ function editMemory(arg,p,auto=false){
     candidate=waiting=null;
     return commit('automatic',yes,p)?yes?'已开启，每轮至多额外调用当前模型一次，可能计费。':'已关闭，已保存的记忆保留。':'无法保存';
   }
+  if(/^(搜索 |分类 |历史$|整理$)/.test(arg))return findCards(arg,memories());
+  if(['联想开启','联想关闭'].includes(arg))return commit('concepts',arg==='联想开启',p)?'本地词义联想已'+arg.slice(2):'保存失败';
   const rows=memories().slice(),match=arg.match(/^(删除|修改|置顶|取消置顶)\s+(\d+)(?:\s+(.+))?$/u);
   if(!arg||/^查看(?:\s+\d+)?$/.test(arg)){
     const pages=Math.max(1,Math.ceil(rows.length/3));
     const page=Math.min(pages,Math.max(1,Number(arg.split(/\s+/)[1])||1));
     const offset=(page-1)*3;
     return '记忆 '+rows.length+' 条 · 第 '+page+'/'+pages+' 页\n'+rows.slice(offset,offset+3).map((m,i)=>(offset+i+1)+'. '+(m.pinned?'★ ':'')+(m.source.kind==='auto'?'[AI] ':'')+m.text).join('\n')+
-      '\n/小屋记忆 查看 页码 ｜ 记住 内容 ｜ 修改 编号 新内容 ｜ 删除 编号 ｜ 置顶 编号 ｜ 取消置顶 编号\n/小屋记忆 自动开启 或 自动关闭（当前'+(api.storage.get('automatic',false)?'开':'关')+'）。开启后会把候选原句额外发给当前模型，可能计费。';
+      '\n搜索 关键词 ｜ 分类 偏好/约定/人物/事实 ｜ 整理 ｜ 历史 ｜ 联想开启/关闭\n/小屋记忆 查看 页码 ｜ 记住 内容 ｜ 修改 编号 新内容 ｜ 删除 编号 ｜ 置顶 编号 ｜ 取消置顶 编号\n/小屋记忆 自动开启 或 自动关闭（当前'+(api.storage.get('automatic',false)?'开':'关')+'）。开启后会把候选原句额外发给当前模型，可能计费。';
   }
   const index=match?Number(match[2])-1:rows.length;
   if(match&&!rows[index])return '编号不存在';
@@ -76,7 +80,7 @@ function editMemory(arg,p,auto=false){
   }else{
     const text=original.normalizeRecallText(match?match[3]||'':arg.replace(/^记住\s+/, ''));
     if(!match&&!/^记住\s+/.test(arg))return '使用 /小屋记忆 记住 内容';
-    if(rows.some((m,i)=>i!==index&&m.text===text))return '已记住，不重复添加';
+    if(cards(rows).some(x=>x.i!==index&&!x.history&&x.key===normalizeCard(text)))return '已记住，不重复添加';
     if(!match&&rows.length>=48)return '已满 48 条，请先整理';
     const id='xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g,()=>Math.floor(Math.random()*16).toString(16));
     const item={...(rows[index]||{id,kind:'fact',keywords:[],source:{kind:'manual'},expiresAt:null,pinned:false,createdAt:p.now}),text,updatedAt:p.now};
@@ -91,12 +95,13 @@ function command(p){
   const name=p.cmd.replace(/^\//,''),arg=(p.args||'').trim();
   if(name==='小屋日记'){
     const entries=diary().entries;
-    return {text:'小屋日记 · 离开半小时后重返小屋会生成故事\n'+entries.map(x=>x.day+' · 离开 '+x.minutes+' 分钟\n'+x.text).join('\n')};
+    return {text:'小屋日记 · 离开半小时后重返小屋会生成故事\n'+entries.map(x=>x.day+(x.ai?' · AI':'')+' · 离开 '+x.minutes+' 分钟\n'+x.text).join('\n')};
   }
   if(!['陪伴','主动陪伴','小屋记忆'].includes(name))return;
   if(name==='小屋记忆')return {text:editMemory(arg,p)};
   if(name==='主动陪伴'){
-    if(!Object.hasOwn(paces,arg))return {text:'当前为'+logbook().pace+'。可选 安静、偶尔、经常、活跃。23 点至次日 7 点静音。'};
+    if(arg==='稍后'){const next={...logbook(),declinedUntil:p.now+(paces[logbook().pace]?.[1]||360)*60000};if(!commit('initiative',next,p))return {text:'无法保存'};book=next;until=0;return {text:'已暂停一个主动间隔'}}
+    if(!Object.hasOwn(paces,arg))return {text:'输入 稍后 可暂停一个主动间隔。当前为'+logbook().pace+'。可选 安静、偶尔、经常、活跃。23 点至次日 7 点静音。'};
     const next={...logbook(),pace:arg};
     if(!commit('initiative',next,p)) return {text:'无法保存'};
     book=next;until=0;lastQuiet=p.now;return {text:'主动陪伴已设为'+arg};
