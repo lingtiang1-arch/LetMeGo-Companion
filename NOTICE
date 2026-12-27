@@ -1,4 +1,4 @@
-LetMeGo-Companion 2.1.0 (2026-12-27) | AGPL-3.0-only | No warranty
+LetMeGo-Companion 2.2.0 (2026-12-27) | AGPL-3.0-only | No warranty
 Port and original vector art by LetMeGo-Companion contributors.
 Includes DSH Go Companion by ccch1mneyyy and contributors, AGPL-3.0.
 https://github.com/ccch1mneyyy/dsh-Go/tree/8e5304517603f1d873d48cf60efbfec337db7776/app/assets/companion
@@ -45,3 +45,5 @@ No background daemon, model, user data or credentials included.
 2.0: app/lib/companion/companion_reminder.dart from the same revision, included unmodified. build.mjs extracts the command and clock patterns. src/schedule.js ports clause splitting, clock handling and command dispatch to JavaScript, adds local repeats and a role ledger. No Flutter service or cloud executor.
 
 2.1: companion_hive_news.dart from the same upstream revision. build.mjs selects the two generic speaking instructions of companionHiveTellRules for local optional letters. Reuses companion_initiative.dart pacing. No agent, session or network implementation bundled.
+
+2.2: upstream/companion_openai_wire.dart from the same DSH Go revision. build.mjs extracts the endpoint-specific token limit rule of companionOpenAiBody. The optional host performs authorized non-streaming requests, outside this plugin.

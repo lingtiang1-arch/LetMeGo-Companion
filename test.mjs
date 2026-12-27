@@ -213,6 +213,7 @@ console.log('OK: six floors, seed, duplicate and retry rejection, daily settleme
  h['ui.stage']({...base,event:{kind:'open'}});
  chat('他说“你好；明天八点提醒我喝水”');chat('明早九点提醒我读书',{retry:true});
  chat('明天九点提醒我浇花',{inStage:false});chat('明天九点提醒我浇花',{allowCommands:false});
+ assert.deepEqual(db.get('stageTimers').letter.wire,['api.openai.com','max_completion_tokens','max_tokens']);
  assert.match(db.get('stageTimers').letter.style,/用你自己的口吻/);
  assert.match(db.get('stageTimers').letter.mood,/关系阶段/);
  assert.equal(items().length,0);

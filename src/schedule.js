@@ -54,8 +54,8 @@ function ledger(){return api.storage.get('stageTimers',{items:[],seq:0})}
 function syncPace(b,p){
   const l=ledger(),[cap,gap]=paces[b.pace]||[0,0],pause=Math.max(b.declinedUntil||0,b.at?.length?b.at.at(-1)+gap*60000:0);
   const tone=bond?.tier>=3?'亲切熟悉，尊重对方的空间':'轻松有礼，保持分寸';
-  const letter={style:letterStyle,mood:'关系阶段仅用于语气：'+tone,activities:[8,12,15,20].map(hour=>agenda({hour}))};
-  if(l.cap!==cap||l.gap!==gap||l.pause!==pause||l.letter?.style!==letter.style||l.letter?.mood!==letter.mood||String(l.letter?.activities)!==String(letter.activities))
+  const letter={wire:letterWire,style:letterStyle,mood:'关系阶段仅用于语气：'+tone,activities:[8,12,15,20].map(hour=>agenda({hour}))};
+  if(l.cap!==cap||l.gap!==gap||l.pause!==pause||String(l.letter?.wire)!==String(letter.wire)||l.letter?.style!==letter.style||l.letter?.mood!==letter.mood||String(l.letter?.activities)!==String(letter.activities))
     commit('stageTimers',{...l,cap,gap,pause,letter},p);
 }
 function label(t,p){
