@@ -19,7 +19,7 @@ function catalog(p){
   const move=pendingMove;pendingMove=null;
   return {move,activity:projected.activity,expires:projected.activityUntil,
     invite:p.now<until&&notice.endsWith('？')?'play':null,
-    ...(e.kind?{desk,outfit,pages:Object.keys(pages),panel}:{})};
+    ...(e.kind?{desk,outfit,voiceCurve,pages:Object.keys(pages),panel}:{})};
 }
 function ownMoves(){
   return Object.values(outfit.names||{}).filter(x=>x.enabled&&x.label&&/^[\u3400-\u9fffA-Za-z0-9_-]{1,16}$/.test(x.label));

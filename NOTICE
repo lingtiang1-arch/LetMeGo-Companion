@@ -1,4 +1,4 @@
-LetMeGo-Companion 1.8.0 (2026-12-26) | AGPL-3.0-only | No warranty
+LetMeGo-Companion 1.9.0 (2026-12-26) | AGPL-3.0-only | No warranty
 Port and original vector art by LetMeGo-Companion contributors.
 Includes DSH Go Companion by ccch1mneyyy and contributors, AGPL-3.0.
 https://github.com/ccch1mneyyy/dsh-Go/tree/8e5304517603f1d873d48cf60efbfec337db7776/app/assets/companion
@@ -39,3 +39,5 @@ No background daemon, model, user data or credentials included.
 2026-12-26 v1.7.0 Build reads pace values from companion_initiative.dart. Ported decline interval, added agenda, local commitments and optional foreground narrative.
 
 2026-12-26 v1.8.0 Reused renderCompanionProfile verbatim from runtime/bridge/dsh-go-bridge/lib/companion/full-persona.js at 8e53045, with host-independent JSON formatter and local role fallback. Native model interactions use the separate user-supplied renderer.
+
+2026-12-26 v1.9.0 Bundled companionLoudness from app/lib/companion/companion_voice_source.dart (8e53045). Build extracts mouth response curve. Generic host measures PCM in 40 ms windows. Existing stage.js mouth command provides real-time expression control. No models, third-party voice scripts or user data included.
