@@ -9,7 +9,9 @@ function summary(c){return '今日互动 '+c.count+' 次'+(choices[c.action]?' �
 api.on('chat.command',command);
 api.on('prompt.sections',p=>{
   if(!p.inStage)return;
-  if(storyQuery?.chat===p.chat.id){
+  const handoff=p.lastLetter?
+    '【上一封来信】这是你主动发给用户的消息：'+JSON.stringify(p.lastLetter)+'。用户正在回应你。请以第一人称接着说你自己的经历，不把你的活动说成用户的，不虚构对方参与，也不要重复邀请。':'';
+  if(!handoff&&storyQuery?.chat===p.chat.id){
     const text='【本轮回答依据】用户问离开后你独自在小屋做了什么。请用第一人称回答，照这段小屋日记讲具体的事，不要写成一起聊天。只说这段经历。\n我'+storyQuery.text;
     return {sections:[...(p.sections||[]),{id:api.id,priority:490,text}]};
   }
@@ -37,7 +39,8 @@ api.on('prompt.sections',p=>{
   const labels=ownMoves().map(x=>'['+(x.type==='emotion'?'表情':'动作')+':'+x.label+']');
   if(labels.length)context.push('也可按语境使用模型专属标记 '+labels.join(' '));
   if(profile?.name)context.push('你的名字是「'+profile.name+'」。介绍自己时说“我是'+profile.name+'”。');
-  return {sections:[...(p.sections||[]),{id:api.id,priority:profile?.name?489:45,text:context.join('\n')}]};
+  if(handoff)context.push(handoff);
+  return {sections:[...(p.sections||[]),{id:api.id,priority:handoff?490:profile?.name?489:45,text:context.join('\n')}]};
 });
 api.on('turn.reply',p=>{
   if(!p.inStage||room!==p.chat.id)return;

@@ -213,6 +213,8 @@ console.log('OK: six floors, seed, duplicate and retry rejection, daily settleme
  h['ui.stage']({...base,event:{kind:'open'}});
  chat('他说“你好；明天八点提醒我喝水”');chat('明早九点提醒我读书',{retry:true});
  chat('明天九点提醒我浇花',{inStage:false});chat('明天九点提醒我浇花',{allowCommands:false});
+ assert.match(db.get('stageTimers').letter.style,/用你自己的口吻/);
+ assert.match(db.get('stageTimers').letter.mood,/关系阶段/);
  assert.equal(items().length,0);
  for(let i=0;i<2;i++)chat('明天晚上八点半提醒我喝水；提醒我买花',{turnId:'A'});
  assert.equal(items().length,2);assert.equal(items()[0].at,Date.UTC(2026,11,28,12,30));assert.equal(items()[1].at,0);
@@ -235,3 +237,5 @@ console.log('OK: six floors, seed, duplicate and retry rejection, daily settleme
  assert.equal(items().at(-1).at,start+90000000);
  console.log('OK: quote handling, role and command limits, retry, offsets, repeats, pending tasks, snooze, amend and cancel');
 }
+
+assert.match(hooks['prompt.sections']({...p,lastLetter:'我画了一杯茶。'}).sections.at(-1).text,/【上一封来信】.*我画了一杯茶/);

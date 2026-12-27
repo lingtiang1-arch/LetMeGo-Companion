@@ -1,4 +1,4 @@
-LetMeGo-Companion 2.0.0 (2026-12-27) | AGPL-3.0-only | No warranty
+LetMeGo-Companion 2.1.0 (2026-12-27) | AGPL-3.0-only | No warranty
 Port and original vector art by LetMeGo-Companion contributors.
 Includes DSH Go Companion by ccch1mneyyy and contributors, AGPL-3.0.
 https://github.com/ccch1mneyyy/dsh-Go/tree/8e5304517603f1d873d48cf60efbfec337db7776/app/assets/companion
@@ -43,3 +43,5 @@ No background daemon, model, user data or credentials included.
 2026-12-26 v1.9.0 Bundled companionLoudness from app/lib/companion/companion_voice_source.dart (8e53045). Build extracts mouth response curve. Generic host measures PCM in 40 ms windows. Existing stage.js mouth command provides real-time expression control. No models, third-party voice scripts or user data included.
 
 2.0: app/lib/companion/companion_reminder.dart from the same revision, included unmodified. build.mjs extracts the command and clock patterns. src/schedule.js ports clause splitting, clock handling and command dispatch to JavaScript, adds local repeats and a role ledger. No Flutter service or cloud executor.
+
+2.1: companion_hive_news.dart from the same upstream revision. build.mjs selects the two generic speaking instructions of companionHiveTellRules for local optional letters. Reuses companion_initiative.dart pacing. No agent, session or network implementation bundled.
