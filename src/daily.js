@@ -24,7 +24,7 @@ function choose(p){
   }
   candidate={quote:parts.join('。'),parts,chat:p.chat.id};
 }
-api.on('turn.user',p=>{consider(p);choose(p);scheduleChat(p)});
+api.on('turn.user',p=>{noteReply(p);consider(p);choose(p);scheduleChat(p)});
 function requestMemory(p){
   if(!p.canExtract||!p.inStage||!waiting||p.chat.id!==waiting.chat)return;
   if(p.now-waiting.at>90000){waiting=null;return}
@@ -81,7 +81,7 @@ function story(p,from){
 }
 function agenda(p){
  const hour=p.hour??new Date(p.now).getHours();
- const activity=hour<7||hour>=23||projected?.energy<.32?'休息':hour<10?'浇花':hour<14?'阅读':hour<18?'泡茶':'画画';
+ const activity=hour<7||hour>=23||projected?.energy<.32?'休息':[7,12,18].includes(hour)?'吃饭':hour<10?'浇花':hour<14?'阅读':hour<18?'泡茶':interest(calendarData(),p);
  return activity;
 }
 function promises(){
@@ -97,7 +97,7 @@ function plans(p,arg){
    if(!commit('completed',[...ids,m.m.id],p))return '无法保存';
    return '已完成，原始记忆保留。';
  }
- return '现在计划：'+agenda(p)+' · 早晨浇花，午间阅读，下午泡茶，晚上画画，困了休息。\n未完成的约定（输入 完成 编号）\n'+promises().map(x=>(x.i+1)+'. '+x.m.text).join('\n');
+ return '现在计划：'+agenda(p)+' · 早晨浇花，午间阅读，下午泡茶，晚上做喜欢的事，困了休息。\n未完成的约定（输入 完成 编号）\n'+promises().map(x=>(x.i+1)+'. '+x.m.text).join('\n');
 }
 function acceptLife(p,e){
  const row=journal.entries[0];
@@ -117,8 +117,9 @@ function routine(p,open){
   if((gap<0&&gap>-86400000)||(!open&&gap<30000))return;
   const next={...journal,seen:p.now};
   if(old&&gap>=hourMs/2){
+    const {logs,hobby,progress}=catchUp(p,old,calendarData());next.progress=progress;next.hobby=hobby;
     const text=story(p,old);
-    next.entries=[{at:p.now,day:p.day,text,minutes:Math.floor(gap/60000)},...journal.entries].slice(0,14);
+    next.entries=[{at:p.now,day:p.day,text,minutes:Math.floor(gap/60000)},...logs,...journal.entries].slice(0,30);
     nextIdle=p.now+16000;lastQuiet=p.now;
     if(p.quiet&&book.pace!=='安静'&&p.hour>=7&&p.hour<23)flash('你离开时，我'+text,p,14000);
   }

@@ -6,7 +6,7 @@ const phaseNames=['初见','熟悉','亲近','相伴'];
 let projected,book,lastQuiet=0,invited=false,notice='',until=0,renderMark=null;
 function flash(line,p,ms=8000){notice=line;until=p.now+ms}
 function commit(k,data,p){
-  if(api.storage.set(k,data)){if(k==='initiative')syncPace(data,p);return true;}
+  if(api.storage.set(k,data)){if(k==='initiative')syncPace(data,p);if(k==='memories')syncPace(logbook(),p);return true;}
   flash('未保存，请检查存储权限或容量',p);return false;
 }
 function readLife(p){
@@ -43,7 +43,7 @@ function welcome(p,open){
   }
   if(invited||p.now-lastQuiet<pace[2]*1000||life.mood==='sleeping')return;
   const at=book.at.filter(t=>p.now-t<86400000);
-  if(at.length>=pace[0]||p.now-(at.at(-1)||0)<pace[1]*60000)return;
+  if(at.length>=pace[0]||p.now-(at.at(-1)||0)<(pace[1]+quietDelay(calendarData(),p))*60000)return;
   invited=true;nextIdle=p.now+45000;
   const next={...book,at:[...at,p.now]};
   if(commit('initiative',next,p)){
@@ -55,6 +55,11 @@ function welcome(p,open){
 }
 function memories(){return api.storage.get('memories',[])}
 function editMemory(arg,p,auto=false){
+  if(/^来源 +\d+$/.test(arg)){
+    const m=memories()[Number(arg.split(/ +/)[1])-1];
+    if(!m)return '编号不存在';
+    return [m.text,...(m.trace||[]).map(t=>new Date(t.at).toISOString().slice(0,10)+' · '+t.kind+(t.chat?' · '+t.chat:'')+(t.old?' · 原文 '+t.old:'')),!m.trace?'旧记录 · '+m.source.kind:''].filter(Boolean).join('\n');
+  }
   if(['自动开启','自动关闭'].includes(arg)){
     const yes=arg==='自动开启';
     if(yes&&!p.canExtract)return '请先升级酒馆并授权舞台、面板、聊天、提示词、存储和记忆提取';
@@ -69,7 +74,7 @@ function editMemory(arg,p,auto=false){
     const page=Math.min(pages,Math.max(1,Number(arg.split(/\s+/)[1])||1));
     const offset=(page-1)*3;
     return '记忆 '+rows.length+' 条 · 第 '+page+'/'+pages+' 页\n'+rows.slice(offset,offset+3).map((m,i)=>(offset+i+1)+'. '+(m.pinned?'★ ':'')+(m.source.kind==='auto'?'[AI] ':'')+m.text).join('\n')+
-      '\n搜索 关键词 ｜ 分类 偏好/约定/人物/事实 ｜ 整理 ｜ 历史 ｜ 联想开启/关闭\n/小屋记忆 查看 页码 ｜ 记住 内容 ｜ 修改 编号 新内容 ｜ 删除 编号 ｜ 置顶 编号 ｜ 取消置顶 编号\n/小屋记忆 自动开启 或 自动关闭（当前'+(api.storage.get('automatic',false)?'开':'关')+'）。开启后会把候选原句额外发给当前模型，可能计费。';
+      '\n来源 编号 ｜ 搜索 关键词 ｜ 分类 偏好/约定/人物/事实 ｜ 整理 ｜ 历史 ｜ 联想开启/关闭\n/小屋记忆 查看 页码 ｜ 记住 内容 ｜ 修改 编号 新内容 ｜ 删除 编号 ｜ 置顶 编号 ｜ 取消置顶 编号\n/小屋记忆 自动开启 或 自动关闭（当前'+(api.storage.get('automatic',false)?'开':'关')+'）。开启后会把候选原句额外发给当前模型，可能计费。';
   }
   const index=match?Number(match[2])-1:rows.length;
   if(match&&!rows[index])return '编号不存在';
@@ -84,9 +89,10 @@ function editMemory(arg,p,auto=false){
     if(!match&&rows.length>=48)return '已满 48 条，请先整理';
     const id='xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g,()=>Math.floor(Math.random()*16).toString(16));
     const item={...(rows[index]||{id,kind:'fact',keywords:[],source:{kind:'manual'},expiresAt:null,pinned:false,createdAt:p.now}),text,updatedAt:p.now};
-    item.source={kind:'manual'};item.updatedAt=Math.max(item.createdAt,p.now);
+    const previous=item.trace;delete item.trace;item.source={kind:'manual'};item.updatedAt=Math.max(item.createdAt,p.now);
     if(!text||!original.validMemory(item,true))return '请输入 1 到 512 个有效字符';
     if(auto){item.source={kind:'auto'};item.kind=/喜欢|偏爱|讨厌|习惯/.test(text)?'preference':'fact'}
+    item.trace=[...(previous||[]),{at:p.now,kind:p.batch?'AI 批量提取':auto?'AI 摘录':match?'手动更正':'手动保存',chat:p.origin||p.chat?.id,old:match?rows[index].text:''}].slice(-6);
     rows[index]=item;
   }
   return commit('memories',rows,p)?'已保存，共 '+rows.length+' 条记忆':'保存失败，请检查容量和权限';
