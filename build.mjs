@@ -3,7 +3,7 @@ import {crc32} from 'node:zlib';
 import {fileURLToPath} from 'node:url';
 process.chdir(fileURLToPath(new URL('.',import.meta.url)));
 const read=f=>fs.readFileSync(f,'utf8').replace(/\r\n/g,'\n');
-const files=['plugin.json','LICENSE','NOTICE','README.md','build.mjs','test.mjs','upstream/stage.js','upstream/scene.js','src/adapter.js','src/cat.js','src/hooks.js',...["upstream/state.js","upstream/schema.js","upstream/recall-selector.js","upstream/companion_reply.dart","upstream/companion_initiative.dart","upstream/companion_adapt_contract.dart","src/cards.js","src/life.js","src/daily.js","upstream/companion_loudness.dart","upstream/profile.js","src/room.js","src/affinity.js","upstream/companion_affinity_store.dart","upstream/companion_memory_rules.dart"]];
+const files=['upstream/companion_reminder.dart','src/schedule.js','plugin.json','LICENSE','NOTICE','README.md','build.mjs','test.mjs','upstream/stage.js','upstream/scene.js','src/adapter.js','src/cat.js','src/hooks.js',...["upstream/state.js","upstream/schema.js","upstream/recall-selector.js","upstream/companion_reply.dart","upstream/companion_initiative.dart","upstream/companion_adapt_contract.dart","src/cards.js","src/life.js","src/daily.js","upstream/companion_loudness.dart","upstream/profile.js","src/room.js","src/affinity.js","upstream/companion_affinity_store.dart","upstream/companion_memory_rules.dart"]];
 const sources=Object.fromEntries(files.map(f=>[f,read(f)]));
 const lines=sources['upstream/stage.js'].split('\n');
 const ranges=[[81,101],[112,187],[729,780],[893,913],[928,1096],[1111,1153],[1156,1232],[1604,1610],[2609,2614]];
@@ -27,7 +27,14 @@ for(const [id,label] of [['often','经常'],['chatty','活跃']]){
 const loudness=sources['upstream/companion_loudness.dart'];
 const shape=loudness.match(/level \/ peak < ([\d.]+).*?pow\(level \/ peak, ([\d.]+)\) \* ([\d.]+)/);
 if(!shape||!loudness.includes('frameMs = 40'))throw Error('upstream speech contract changed');
-const code=['const voiceCurve='+JSON.stringify(shape.slice(1).map(Number))+';','/*',sources.NOTICE,sources.LICENSE,'*/','module.exports = {setup(api){',sources['src/adapter.js'],sources['upstream/scene.js'],stage,'const original=(()=>{const structuredClone=x=>JSON.parse(JSON.stringify(x)),Buffer={byteLength:s=>encodeURIComponent(s).replace(/%../g,1).length};',bridge,'return {applyEvent,initialState,publicState,advanceState,selectRecallContext,validMemory,normalizeRecallText};})();','const marks='+marks+';','const memoryPrompt='+JSON.stringify(prompt)+';','const recallLimit='+recallLimit+';',sources['src/cards.js'],'const paces='+JSON.stringify(paceMap)+';',sources['src/life.js'],sources['src/daily.js'],'const floors='+JSON.stringify(floors)+';',sources['src/affinity.js'],'const companionFullDefault=\'沿用酒馆角色卡设定。\',contextJson=JSON.stringify;',sources['upstream/profile.js'].replace('export function','function'),sources['src/room.js'],sources['src/cat.js'],sources['src/hooks.js'],'}};'].join('\n');
+const timerDart=sources['upstream/companion_reminder.dart'];
+const patterns={};
+for(const name of ['separator','before','after','amend','shortAmend','cancel','english']){
+  patterns[name]=timerDart.split('final '+name+" = RegExp(r'")[1].split("'")[0];
+}
+patterns.clock=[...timerDart.split('final match = RegExp(\n')[1].split(').firstMatch')[0].matchAll(/r'([^']+)'/g)].map(m=>m[1]).join('');
+if(!patterns.clock.endsWith('$'))throw Error('upstream clock changed');
+const code=['const voiceCurve='+JSON.stringify(shape.slice(1).map(Number))+';','/*',sources.NOTICE,sources.LICENSE,'*/','module.exports = {setup(api){',sources['src/adapter.js'],sources['upstream/scene.js'],stage,'const original=(()=>{const structuredClone=x=>JSON.parse(JSON.stringify(x)),Buffer={byteLength:s=>encodeURIComponent(s).replace(/%../g,1).length};',bridge,'return {applyEvent,initialState,publicState,advanceState,selectRecallContext,validMemory,normalizeRecallText};})();','const marks='+marks+';','const memoryPrompt='+JSON.stringify(prompt)+';','const recallLimit='+recallLimit+';',sources['src/cards.js'],'const paces='+JSON.stringify(paceMap)+';',sources['src/life.js'],sources['src/daily.js'],'const floors='+JSON.stringify(floors)+';',sources['src/affinity.js'],'const companionFullDefault=\'沿用酒馆角色卡设定。\',contextJson=JSON.stringify;',sources['upstream/profile.js'].replace('export function','function'),'const reminderPatterns='+JSON.stringify(patterns)+';',sources['src/schedule.js'],sources['src/room.js'],sources['src/cat.js'],sources['src/hooks.js'],'}};'].join('\n');
 export function pack(entries){
   const chunks=[],directory=[];
   let offset=0;

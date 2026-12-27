@@ -6,7 +6,7 @@ const phaseNames=['初见','熟悉','亲近','相伴'];
 let projected,book,lastQuiet=0,invited=false,notice='',until=0,renderMark=null;
 function flash(line,p,ms=8000){notice=line;until=p.now+ms}
 function commit(k,data,p){
-  if(api.storage.set(k,data))return true;
+  if(api.storage.set(k,data)){if(k==='initiative')syncPace(data,p);return true;}
   flash('未保存，请检查存储权限或容量',p);return false;
 }
 function readLife(p){

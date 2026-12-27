@@ -27,6 +27,7 @@ api.on('prompt.sections',p=>{
   if(c.chat===p.chat.id&&choices[c.action]&&p.now>=c.at&&p.now-c.at<300000)
     context.push('用户刚与你进行了「'+choices[c.action]+'」互动。');
   context.push('当前作息计划：'+agenda(p)+'。未完成的约定仅作背景，不自动执行：'+JSON.stringify(promises().slice(0,3).map(x=>x.m.text)));
+  scheduleContext(p,context);
   const recalled=recall(p);
   if(recalled)context.push(recalled);
   const last=diary().entries[0];
@@ -107,6 +108,6 @@ api.on('ui.stage',p=>{
   wander(p,vitals);
   const extract=requestMemory(p);
   const mark=renderMark;renderMark=null;
-  return {narrate:open&&p.quiet&&p.now>=(book.declinedUntil||0)&&book.pace!=='安静'&&p.hour>=7&&p.hour<23&&journal.entries[0]?.at===p.now?{at:p.now,activity:agenda(p)}:null,studio:catalog(p),ops,mark,bondEvent,extract,shortcuts:['/陪伴','/小屋记忆','/主动陪伴','/小屋日记'],vitals:{...life.vitals},bubble:p.now<until?notice:'',detail:ranks[bond.tier]+' · '+stats(vitals)+(rapport===null?'':' · 酒馆好感 '+rapport),background:night?'#193846':'#32645c',caption:p.char.name+' · '+mood+' · '+summary(care),
+  return {narrate:open&&p.quiet&&p.now>=(book.declinedUntil||0)&&book.pace!=='安静'&&p.hour>=7&&p.hour<23&&journal.entries[0]?.at===p.now?{at:p.now,activity:agenda(p)}:null,studio:(scheduleTick(p,open),catalog(p)),ops,mark,bondEvent,extract,shortcuts:['/陪伴','/小屋记忆','/主动陪伴','/小屋日记'],vitals:{...life.vitals},bubble:p.now<until?notice:'',detail:ranks[bond.tier]+' · '+stats(vitals)+(rapport===null?'':' · 酒馆好感 '+rapport),background:night?'#193846':'#32645c',caption:p.char.name+' · '+mood+' · '+summary(care),
     buttons:choices.slice(0,3).concat(life.mood==='sleeping'?'唤醒':'休息')};
 });

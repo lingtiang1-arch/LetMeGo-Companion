@@ -203,3 +203,35 @@ console.log('OK: six floors, seed, duplicate and retry rejection, daily settleme
  assert.match(render('早上好'),/小舟/);assert.doesNotMatch(render('你是谁'),/小舟/);
  console.log('OK: preserved history, corrected preferences, concepts, commitments, profile isolation');
 }
+
+{
+ const db=new Map(),h=boot(db);
+ const start=Date.UTC(2026,11,27,2),base={...p,now:start,zoneMinutes:480,allowCommands:true,hour:10};
+ const page=(args='',now=start,title='交代')=>h['ui.stage']({...base,now,event:{kind:'page',title,args}}).studio.panel;
+ const chat=(text,opts={})=>h['turn.user']({...base,text,...opts});
+ const items=()=>db.get('stageTimers').items;
+ h['ui.stage']({...base,event:{kind:'open'}});
+ chat('他说“你好；明天八点提醒我喝水”');chat('明早九点提醒我读书',{retry:true});
+ chat('明天九点提醒我浇花',{inStage:false});chat('明天九点提醒我浇花',{allowCommands:false});
+ assert.equal(items().length,0);
+ for(let i=0;i<2;i++)chat('明天晚上八点半提醒我喝水；提醒我买花',{turnId:'A'});
+ assert.equal(items().length,2);assert.equal(items()[0].at,Date.UTC(2026,11,28,12,30));assert.equal(items()[1].at,0);
+ assert.match(page('改期 2 每周一九点'),/每周/);assert.equal(items()[1].at,Date.UTC(2026,11,28,1));
+ assert.match(page('取消提醒'),/唯一/);
+ assert.match(page('改期 1 2027-02-30 09:00'),/未来/);
+ assert.match(page('今天九点提醒我出门'),/过去/);
+ assert.match(page('每天 10:01 读书',start,'日程'),/每天/);
+ assert.match(page('',start+62000),/到期/);
+ assert.equal(items()[2].at,start+86460000);
+ page('稍后 3 5',start+63000);assert.equal(items()[2].snooze,start+363000);
+ page('',start+365000);assert.equal(items()[2].due,true);
+ page('完成 3',start+366000);assert.equal(items()[2].due,false);
+ page('取消 3');assert.equal(items().length,2);
+ assert.match(page('把喝水的提醒改到明早七点'),/调整/);
+ chat('取消喝水的提醒');assert.equal(items().length,1);
+ assert.match(page('交代：给花换盆'),/待定/);
+ assert.match(page('完成 4'),/已完成/);
+ assert.match(page('remind me at tomorrow 11:00 to read'),/已安排/);
+ assert.equal(items().at(-1).at,start+90000000);
+ console.log('OK: quote handling, role and command limits, retry, offsets, repeats, pending tasks, snooze, amend and cancel');
+}
