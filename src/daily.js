@@ -101,12 +101,12 @@ function plans(p,arg){
 }
 function acceptLife(p,e){
  const row=journal.entries[0];
- if(e.kind!=='narration'||!p.canExtract||book.pace==='安静'||!row||row.ai||row.at!==e.stamp||typeof e.text!=='string')return;
+ if(e.kind!=='narration'||!p.canExtract||book.pace==='安静'&&!e.manual||!row||row.ai||row.at!==e.stamp||typeof e.text!=='string')return;
  const updated={...row,local:row.text,text:e.text.slice(0,140),ai:true};
  const next={...journal,entries:[updated,...journal.entries.slice(1)]};
  if(commit('daily',next,p)){
    journal=next;
-   if(p.quiet)flash('小屋日记 · '+updated.text,p,12000);
+   if(p.quiet&&p.hour>=7&&p.hour<23)flash('小屋日记 · '+updated.text,p,12000);
  }
 }
 function routine(p,open){
@@ -118,7 +118,8 @@ function routine(p,open){
   const next={...journal,seen:p.now};
   if(old&&gap>=hourMs/2){
     const {logs,hobby,progress}=catchUp(p,old,calendarData());next.progress=progress;next.hobby=hobby;
-    const text=story(p,old);
+    Object.assign(next,advanceProjects(p,next,logs,hobby,progress));
+    const text=story(p,old)+(logs.length?' 最近在忙'+hobby+'，'+logs[0].text:'');
     next.entries=[{at:p.now,day:p.day,text,minutes:Math.floor(gap/60000)},...logs,...journal.entries].slice(0,30);
     nextIdle=p.now+16000;lastQuiet=p.now;
     if(p.quiet&&book.pace!=='安静'&&p.hour>=7&&p.hour<23)flash('你离开时，我'+text,p,14000);

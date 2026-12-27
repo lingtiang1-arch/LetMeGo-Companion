@@ -33,7 +33,7 @@ function livingPage(p,arg){
    syncPace(logbook(),p);status='已保存 · ';
  }
  const h=interest(cfg,p);
- return status+'兴趣 '+h+' · 现在 '+agenda(p)+'\n'+(todayEvents(cfg,p).length?'今天 '+todayEvents(cfg,p).join('、')+'\n':'')+
+ return status+'下一步 · '+everyday(p).plan+'\n兴趣 '+h+' · 现在 '+agenda(p)+'\n'+(todayEvents(cfg,p).length?'今天 '+todayEvents(cfg,p).join('、')+'\n':'')+
  '输入 兴趣 画画/阅读/园艺/烘焙/手作/自动\n生日 04-12 ｜ 纪念日 06-18 初遇 ｜ 特殊日 07-01 旅行 ｜ 移除 1\n'+
  cfg.dates.map((x,i)=>(i+1)+'. '+x.date+' '+x.name).join('\n')+'\n最近生活\n'+diary().entries.slice(0,4).map(e=>e.day+' '+e.text).join('\n');
 }
@@ -74,4 +74,50 @@ function quietDelay(cfg,p){
  if(recent.length<4)return 0;
  const hours=recent.map(t=>new Date(t+(p.zoneMinutes||0)*60000).getUTCHours());
  return hours.some(h=>Math.abs(h-p.hour)<=2)?0:90;
+}
+
+// Local-only keepsakes. A date can be settled once, and only after a successful journal write.
+function advanceProjects(p,next,logs,hobby,progress){
+  const album={...(next.album||{})};
+  const stock=[...(next.stock||[])];
+  const unlocks=[...(next.unlocks||[])];
+  const tier=Math.max(0,Math.min(5,bond?.tier||0));
+  let milestone='';
+  const stories=['','在窗边留了第二把椅子','把两人的名字写在书签上','为下次相聚留了一盏灯','把四季的片段装订成书','在时间胶囊里放进一封长信'];
+  for(const row of [...logs].reverse()){
+    if(row.day<=(next.settled||''))continue;
+    next.settled=row.day;
+    const k=Math.floor(row.at/DAY_MS)%giftNames.length;
+    const name=giftNames[k];
+    const prev=album[k];
+    album[k]={name,first:prev?.first||row.day,count:(prev?.count||0)+1};
+    stock.unshift({k,day:row.day});
+    row.found=name;
+    if(tier&&!unlocks.includes(tier)){
+      milestone=stories[tier];unlocks.push(tier);row.text+=milestone+'。';
+    }
+  }
+  const todo=projects[hobby][progress%3];
+  return {...next,stock:stock.slice(0,7),album,unlocks,nextStep:todo,milestone:milestone||next.milestone};
+}
+function collection(p,arg){
+  let d=diary();
+  if(/^赠送 [1-7]$/.test(arg)){
+    const idx=Number(arg.slice(3))-1,row=d.stock?.[idx];
+    if(!row)return '物件不存在，请刷新';
+    const name=d.album[row.k].name;
+    const stock=d.stock.slice();stock.splice(idx,1);
+    const next={...d,stock,given:[{day:p.day,name},...(d.given||[])].slice(0,14)};
+    if(!commit('daily',next,p))return '未能保存，物件保留';
+    journal=next;d=next;flash('谢谢你送我的'+name+'。',p,7000);
+  }else if(arg)return '请输入 赠送 编号';
+  const list=(d.stock||[]).map((r,i)=>(i+1)+'. '+d.album[r.k].name+' · '+r.day);
+  return '窗边物件 · '+list.length+'/7（输入 赠送 1 送给角色）\n'+(list.join('\n')||'离开满一天，回来时看看窗边。')+
+    '\n收藏册 · 已发现 '+Object.keys(d.album||{}).length+' 种\n'+Object.values(d.album||{}).map(x=>x.name+' × '+x.count).join('、')+
+    '\n最近赠送：'+(d.given||[]).slice(0,4).map(x=>x.name).join('、')+'\n关系故事：'+(d.milestone||'等待相识更久');
+}
+function everyday(p){
+ const d=diary(),cfg=calendarData(),h=interest(cfg,p);
+ const recent=(d.given||[]).filter(r=>r.day===p.day);
+ return {hobby:h,plan:d.hobby===h&&d.nextStep||projects[h][0],milestone:d.milestone||'',received:recent.map(x=>x.name)};
 }

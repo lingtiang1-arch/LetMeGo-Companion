@@ -18,15 +18,15 @@ function catalog(p){
     }
     flash('批量记忆 · 已添加 '+n+' 条原话',p);
   }
-  const pages={生活:'生活',记忆:'小屋记忆',关系:'陪伴',计划:'小屋计划',日程:'日程',交代:'交代',日记:'小屋日记',设置:'主动陪伴'};
+  const pages={收藏册:'收藏册',生活:'生活',记忆:'小屋记忆',关系:'陪伴',计划:'小屋计划',日程:'日程',交代:'交代',日记:'小屋日记',设置:'主动陪伴'};
   let panel;
   if(e.kind==='page'&&Object.hasOwn(pages,e.title)&&p.allowCommands){
-    panel=e.title==='生活'?livingPage(p,(e.args||'').trim()):['日程','交代'].includes(e.title)?schedulePage(p,e):e.title==='计划'?plans(p,(e.args||'').trim()):command({...p,cmd:pages[e.title],args:e.args||''})?.text;
+    panel=e.title==='收藏册'?collection(p,(e.args||'').trim()):e.title==='生活'?livingPage(p,(e.args||'').trim()):['日程','交代'].includes(e.title)?schedulePage(p,e):e.title==='计划'?plans(p,(e.args||'').trim()):command({...p,cmd:pages[e.title],args:e.args||''})?.text;
   }
   const move=pendingMove;pendingMove=null;
   return {move,activity:projected.activity,expires:projected.activityUntil,
     invite:p.now<until&&notice.endsWith('？')?'play':null,
-    ...(e.kind?{desk,outfit,voiceCurve,callSeconds,pages:Object.keys(pages),panel}:{})};
+    ...(e.kind?{desk,outfit,desktop:true,voiceCurve,callSeconds,pages:Object.keys(pages),panel}:{})};
 }
 function ownMoves(){
   return Object.values(outfit.names||{}).filter(x=>x.enabled&&x.label&&/^[\u3400-\u9fffA-Za-z0-9_-]{1,16}$/.test(x.label));

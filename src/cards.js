@@ -39,3 +39,39 @@ function selectCards(p){
  }
  return ranked.sort((a,b)=>b.weight-a.weight||b.m.updatedAt-a.m.updatedAt).slice(0,recallLimit).map(x=>{const {trace,...core}=x.m;return core});
 }
+
+function level(m,now){
+ if(m.expiresAt&&m.expiresAt<=now)return '已淡出';
+ if(m.pinned)return '重要';
+ if(m.expiresAt)return '近期';
+ return '长期';
+}
+function memoryLayers(arg,p){
+ const rows=memories().slice(),all=cards(rows);
+ if(/^(近期|长期|重要|已淡出)$/.test(arg)){
+   const list=all.filter(x=>!x.history&&!x.merged&&level(x.m,p.now)===arg);
+   return arg+' · '+list.length+' 条\n'+list.slice(0,15).map(x=>(x.i+1)+'. '+x.m.text).join('\n');
+ }
+ const move=/^(近期|长期|重要) +(\d+)$/.exec(arg);
+ if(!move)return;
+ const i=Number(move[2])-1,m=rows[i];if(!m)return '编号不存在';
+ rows[i]={...m,pinned:move[1]==='重要',expiresAt:move[1]==='近期'?p.now+7*DAY_MS:null};
+ if(!commit('memories',rows,p))return '未能保存';
+ syncPace(logbook(),p);
+ return '已改为'+move[1]+(move[1]==='近期'?'，七天后停止召回，原文保留。':'。');
+}
+function mergeEvidence(rows,p,text,auto){
+ const fresh=normalizeCard(text);
+ const pref=topic(text);
+ const x=cards(rows).find(x=>!x.history&&!x.merged&&(x.key===fresh||pref&&x.pref&&pref[0]===x.pref[0]&&pref[1]===x.pref[1]));
+ if(!x)return;
+ const m=x.m;
+ if(!auto&&x.key===fresh&&m.source.kind==='manual'&&(!m.expiresAt||m.expiresAt>p.now))return '已记住，不重复添加';
+ const entry={at:p.now,kind:auto?'重复原话':'用户确认',chat:p.origin||p.chat?.id,old:text};
+ if(m.trace?.some(t=>t.at===entry.at&&t.chat===entry.chat&&t.kind===entry.kind))return '已记住，不重复添加';
+ rows[x.i]={...m,updatedAt:Math.max(p.now,m.updatedAt),trace:[...(m.trace||[]),entry].slice(-6)};
+ if(!auto){rows[x.i].source={kind:'manual'};rows[x.i].expiresAt=null}
+ else if(m.expiresAt)rows[x.i].expiresAt=p.now+7*DAY_MS;
+ if(!commit('memories',rows,p))return '保存失败';
+ return '已保存，合并到第 '+(x.i+1)+' 条，保留来源。';
+}
