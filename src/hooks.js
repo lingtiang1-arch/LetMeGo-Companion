@@ -51,7 +51,11 @@ api.on('prompt.sections',p=>{
 });
 api.on('turn.reply',p=>{
   if(!p.inStage||room!==p.chat.id)return;
-  if(candidate?.chat===p.chat.id)waiting={...candidate,at:p.now};
+  if(candidate?.chat===p.chat.id){
+    const pending={...candidate,turnId:p.turnId,at:p.now};
+    const queue=api.storage.get('memoryQueue',[]).filter(x=>p.now-x.at<DAY_MS&&(!p.turnId||x.turnId!==p.turnId));
+    if(commit('memoryQueue',[...queue,pending].slice(-12),p)&&!waiting)waiting=pending;
+  }
   candidate=null;
   delivered(p);
   pendingMove=ownMoves().find(x=>p.text.includes('['+(x.type==='emotion'?'表情':'动作')+':'+x.label+']'));
@@ -67,7 +71,7 @@ api.on('ui.stage',p=>{
   const e=p.event||{},tod=timeOfDay(new Date(p.now).getHours()),night=tod==='night';
   const open=e.kind==='open'||room!==p.chat.id;
   if(open){
-    candidate=waiting=storyQuery=null;room=p.chat.id;scene.clear();scene.resize();prev=p.elapsed;
+    candidate=waiting=storyQuery=null;room=p.chat.id;nextRecall=0;scene.clear();scene.resize();prev=p.elapsed;
     Object.assign(life,{mood:'idle',pointer:null,patting:false,speech:0,sleep:0,pat:0,tailKick:0});
     life.actions.clear();life.face.clear();patUntil=0;touched();setEmotion('calm');
   }

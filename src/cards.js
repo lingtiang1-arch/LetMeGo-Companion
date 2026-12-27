@@ -37,7 +37,7 @@ function selectCards(p){
    const similarity=p.ranking?.[x.m.id];
    x.weight=(Number.isFinite(similarity)?Math.max(0,similarity-.35)*65:0)+(x.m.pinned?100:0)+(x.tag==='约定'?3:0)+(x.m.source.kind==='manual'?1:0)+4/(1+days/30)+(semantic?related(x.key,query):0);
  }
- return ranked.sort((a,b)=>b.weight-a.weight||b.m.updatedAt-a.m.updatedAt).slice(0,recallLimit).map(x=>{const {trace,...core}=x.m;return core});
+ let tokens=0;return ranked.sort((a,b)=>b.weight-a.weight||b.m.updatedAt-a.m.updatedAt).slice(0,recallLimit).map(x=>{const {trace,...core}=x.m;return core}).filter(m=>(tokens+=estimateLookupInputTokens(m.text))<=1200);
 }
 
 function level(m,now){

@@ -1,4 +1,4 @@
-LetMeGo-Companion 2.8.0 (2026-12-27) | AGPL-3.0-only | No warranty
+LetMeGo-Companion 3.1.0 (2026-12-28) | AGPL-3.0-only | No warranty
 Port and original vector art by LetMeGo-Companion contributors.
 Includes DSH Go Companion by ccch1mneyyy and contributors, AGPL-3.0.
 https://github.com/ccch1mneyyy/dsh-Go/tree/8e5304517603f1d873d48cf60efbfec337db7776/app/assets/companion
@@ -59,3 +59,9 @@ No background daemon, model, user data or credentials included.
 2.7 extracts stateEffect from DSH Go app/assets/companion/float.js. A compatible user-installed stage pack provides the original mode=float renderer.
 
 2.8 reuses normalized recall and DSH Go visit_gift_ideas item names for offline collections. No networking or social accounts.
+
+2.9.0 DSH Go lookup-input.js reused from 8e53045 with UTF-8 byte length shim. Queue entries are checked against original turns.
+
+3.0.0 Includes original app/assets/companion/notice_triage.md (DSH Go 8e53045). Only explicit review can send or retain signals.
+
+3.1.0 DSH Go app/lib/companion/companion_voice_source.dart copied for the four voice preset lists. Build extracts IDs only. Optional host implements the wire formats and independent front-end model settings. No credentials, SDK, QQ Agent code or voice assets included.

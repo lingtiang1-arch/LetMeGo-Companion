@@ -25,20 +25,31 @@ function choose(p){
   candidate={quote:parts.join('。'),parts,chat:p.chat.id};
 }
 api.on('turn.user',p=>{noteReply(p);consider(p);choose(p);scheduleChat(p)});
+let nextRecall=0;
 function requestMemory(p){
-  if(!p.canExtract||!p.inStage||!waiting||p.chat.id!==waiting.chat)return;
-  if(p.now-waiting.at>90000){waiting=null;return}
+  if(!p.canExtract||!p.inStage)return;
+  if(!waiting&&p.now>=nextRecall){
+    nextRecall=p.now+5000;
+    if(api.storage.get('automatic',false))waiting=api.storage.get('memoryQueue',[]).find(x=>x.chat===p.chat.id&&p.now-x.at<DAY_MS);
+  }
+  if(!waiting||p.chat.id!==waiting.chat)return;
+  if(waiting.sent&&p.now-waiting.sent>90000){waiting=null;return}
   const {quote,parts}=waiting;
   if(p.extraction?.quote===quote){
-    waiting=null;
+    const pending=waiting;waiting=null;
+    const queue=api.storage.get('memoryQueue',[]).filter(x=>x.chat!==pending.chat||x.at!==pending.at);
+    if(p.extraction.result==='error'&&!(pending.tries>=2)){
+      queue.push({...pending,sent:0,tries:(pending.tries||0)+1});nextRecall=p.now+30000;
+    }else nextRecall=0;
+    commit('memoryQueue',queue,p);
     if(!api.storage.get('automatic',false))return;
     if(p.extraction.result==='error')flash('记忆提取失败，原有记录未变',p);
     if(p.extraction.result!=='match')return;
     const msg=(parts||[quote]).map(t=>editMemory('记住 '+t,p,true)).at(-1);
     flash(msg.startsWith('已保存')?'AI 已记录原话，可在 /小屋记忆 中修改或删除':msg,p);
   }else if(!p.busy&&!waiting.sent){
-    waiting.sent=true;
-    return {instruction:parts?.length>1?'你替伙伴小屋整理用户记忆。每句都是长期事实或偏好时逐字输出所有句子，保留句号，不要解释，否则只返回无。':memoryPrompt,quote};
+    waiting.sent=p.now;
+    return {turnId:waiting.turnId,instruction:parts?.length>1?'你替伙伴小屋整理用户记忆。每句都是长期事实或偏好时逐字输出所有句子，保留句号，不要解释，否则只返回无。':memoryPrompt,quote};
   }
 }
 // The confirmed selector keeps its original schema. Automatic evidence is

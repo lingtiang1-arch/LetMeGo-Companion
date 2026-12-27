@@ -18,6 +18,10 @@ function catalog(p){
     }
     flash('批量记忆 · 已添加 '+n+' 条原话',p);
   }
+  if(e.kind==='keepSignal'&&p.allowCommands&&p.canExtract&&typeof e.text==='string'&&e.text.length<=180){
+    const result=editMemory('记住 '+e.text,{...p,recent:true},true);
+    flash(result,p,3500);
+  }
   const pages={收藏册:'收藏册',生活:'生活',记忆:'小屋记忆',关系:'陪伴',计划:'小屋计划',日程:'日程',交代:'交代',日记:'小屋日记',设置:'主动陪伴'};
   let panel;
   if(e.kind==='page'&&Object.hasOwn(pages,e.title)&&p.allowCommands){
@@ -26,7 +30,7 @@ function catalog(p){
   const move=pendingMove;pendingMove=null;
   return {move,activity:projected.activity,expires:projected.activityUntil,
     invite:p.now<until&&notice.endsWith('？')?'play':null,
-    ...(e.kind?{desk,outfit,desktop:true,voiceCurve,callSeconds,pages:Object.keys(pages),panel}:{})};
+    ...(e.kind?{desk,outfit,triagePrompt,voices,desktop:true,voiceCurve,callSeconds,pages:Object.keys(pages),panel}:{})};
 }
 function ownMoves(){
   return Object.values(outfit.names||{}).filter(x=>x.enabled&&x.label&&/^[\u3400-\u9fffA-Za-z0-9_-]{1,16}$/.test(x.label));
