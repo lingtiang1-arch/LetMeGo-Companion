@@ -22,11 +22,13 @@ api.on('prompt.sections',p=>{
   }
   const c=readCare(p),v=original.publicState(readLife(p),p.now);
   const context=['陪伴小屋 · '+stats(v)+'。保留角色设定。'];
+  if(topic42.test(p.lastInput||''))context.push('说话人边界：用户说的“我”指用户。回应用户的安排时称对方为“你”，不可把对方的面试、考试或经历说成你自己的。');
   const profile=api.storage.get('roomOptions',{}).persona;
   if(profile)context.push(renderCompanionProfile({...profile,callMe:/你是谁|介绍一下自己|你叫什么/.test(p.lastInput||'')?'':profile.callMe}));
   const state=readLife(p);
   if(bond){
     context.push('关系阶段「'+ranks[bond.tier]+'」。'+(bond.tier>=3?'语气熟悉，尊重边界。':'循序渐进，不假定亲密。'));
+    if(link)context.push(link.close>=60?'语气可以亲昵，尊重用户边界。':'不擅自使用亲昵称呼。',link.depend>=65?'主动给予安全感，支持用户的独立选择，避免索取陪伴。':'不要求对方时刻在线。');
     if(link)context.push('信任 '+link.trust+'，亲密 '+link.close+'，依赖 '+link.depend+'。'+(link.trust>=60?'可以坦诚分享自己的心情。':'尊重隐私，避免追问。')+(link.close>=60?'自然表达关心。':'保持舒适距离。')+(link.depend>=60?'鼓励自主，不施压。':''));
   }
   if(state.lastSolo===state.anchorAt&&state.lastSolo&&v.activity!=='idle')
@@ -53,7 +55,7 @@ api.on('prompt.sections',p=>{
 api.on('turn.reply',p=>{
   if(!p.inStage||room!==p.chat.id)return;
   markAsked(p);
-  if(candidate?.chat===p.chat.id){
+  if(!p.retry&&candidate?.chat===p.chat.id){
     const pending={...candidate,turnId:p.turnId,at:p.now};
     const queue=api.storage.get('memoryQueue',[]).filter(x=>p.now-x.at<DAY_MS&&(!p.turnId||x.turnId!==p.turnId));
     if(commit('memoryQueue',[...queue,pending].slice(-12),p)&&!waiting)waiting=pending;
@@ -61,7 +63,7 @@ api.on('turn.reply',p=>{
   candidate=null;
   delivered(p);
   pendingMove=ownMoves().find(x=>p.text.includes('['+(x.type==='emotion'?'表情':'动作')+':'+x.label+']'));
-  touched();life.speech=clamp(p.text.length*.09,.6,5);
+  touched();life.speech=clamp(p.text.replace(trailingMark,'').length*.09,.6,5);
   renderMark=expression(p);setEmotion(renderMark.emotion);playAction(renderMark.action);until=0;
   if(storyQuery?.chat===p.chat.id)flash('小屋日记 · '+storyQuery.text,p,15000);
   storyQuery=null;
@@ -78,6 +80,17 @@ api.on('ui.stage',p=>{
     life.actions.clear();life.face.clear();patUntil=0;touched();setEmotion('calm');
   }
   pulse(p,open);
+  if(e.kind==='withdraw'&&e.turnId?.startsWith(p.chat.id+':')){
+    const receipt=bond.receipts?.find(r=>r.id===e.turnId);
+    if(receipt&&receipt.day===bond.day){
+      const q={...bond,today:{...bond.today},receipts:bond.receipts.filter(r=>r.id!==e.turnId),question:null};
+      for(const k of ['chat',...receipt.extra])q.today[k]=Math.max(0,q.today[k]-1);
+      if(commit('affinity',q,p))bond=q;
+    }
+    if(waiting?.turnId===e.turnId)waiting=null;
+    const queue=api.storage.get('memoryQueue',[]);
+    if(queue.some(r=>r.turnId===e.turnId))commit('memoryQueue',queue.filter(r=>r.turnId!==e.turnId),p);
+  }
   if(open||care?.day!==p.day)care=readCare(p);
   if(open){
     projected=readLife(p);renderMark=null;welcome(p,true);routine(p,true);affect(p,'visit');rhythm(p);

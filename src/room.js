@@ -32,7 +32,7 @@ function catalog(p){
   const move=pendingMove;pendingMove=null;
   return {job:e.kind?(e.kind.startsWith('line')?lineJob(p,e):roomJob(p,e)):null,agent:true,move,activity:projected.activity,expires:projected.activityUntil,
     invite:p.now<until&&notice.endsWith('？')?'play':null,
-    ...(e.kind?{desk,outfit,archive:1,rates,chronicle:true,desktopWait:callSeconds,lineMenu,wheel,petFrames,tempos,triagePrompt,voices,desktop:true,voiceCurve,callSeconds,pages:Object.keys(pages),panel}:{})};
+    ...(e.kind?{desk,outfit,archive:1,sharedCare:true,callHandoff:true,rates,chronicle:true,desktopWait:callSeconds,lineMenu,wheel,petFrames,tempos,triagePrompt,voices,desktop:true,voiceCurve,callSeconds,pages:Object.keys(pages),panel}:{})};
 }
 function ownMoves(){
   return Object.values(outfit.names||{}).filter(x=>x.enabled&&x.label&&/^[\u3400-\u9fffA-Za-z0-9_-]{1,16}$/.test(x.label));

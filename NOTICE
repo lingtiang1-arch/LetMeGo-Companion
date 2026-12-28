@@ -1,4 +1,4 @@
-LetMeGo-Companion 4.0.0 (2026-12-28) | AGPL-3.0-only | No warranty
+LetMeGo-Companion 4.3.0 (2026-12-28) | AGPL-3.0-only | No warranty
 Port and original vector art by LetMeGo-Companion contributors.
 Includes DSH Go Companion by ccch1mneyyy and contributors, AGPL-3.0.
 https://github.com/ccch1mneyyy/dsh-Go/tree/8e5304517603f1d873d48cf60efbfec337db7776/app/assets/companion
@@ -83,3 +83,9 @@ No background daemon, model, user data or credentials included.
 3.9.0 Extracted DSH Go response wording and contextJson from companion_memory_rules.dart and prompt-context.js at 8d197d8a9f0f77bdcaf953cc5c05e514425a1032. Per-chat topic links are transient. Memory follow-up and timeline are role scoped.
 
 4.0.0 DSH Go ccch1mneyyy/dsh-Go @ 8d197d8a9f0f77bdcaf953cc5c05e514425a1032, AGPL-3.0: companion_notice_rate.dart, extracted limits, cooldown and retry schedule at build time. Added opt-in daily care lines and room backup capability.
+
+4.1.0 Ported DSH Go companion_initiative.dart quota/refusal policy, stale greeting cancellation and shared pacing. Source pinned as above.
+
+4.2.0 Extracted original DSH Go companion_memory_rules.dart followup date, invitation, story and recipient exclusions. Adapted source-time, event completion and relationship milestones.
+
+4.3.0 Reused DSH Go companion_reply.dart partial mark grammar. Added speaker boundaries, retry guards and opt-in private-output call interruption in the separate host. No voice credentials or model assets bundled.

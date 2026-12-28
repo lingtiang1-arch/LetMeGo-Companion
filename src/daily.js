@@ -9,6 +9,12 @@ function choose(p){
   }
   if(!p.inStage||!p.canExtract||!api.storage.get('automatic',false))return;
   const s=p.text.trim();
+  if(p.retry)return;
+  const event=event42(s,p);
+  if(event&&!memories().some(m=>m.text===s&&!m.event42?.closed)){
+    if(event.explicit){editMemory('记住 '+s,{...p,event42:event},true);return}
+    candidate={quote:s,parts:[s],chat:p.chat.id,event42:event};return;
+  }
   if(s.length>400||/[“”‘’「」『』"：:?？@\d]{1}|如果|假如|要是|假设|比如|据说|玩笑|台词|扮演|角色|说过|有人|他说|她说|朋友说|忘记|别记|不要记|密码|密钥|令牌|口令|账号|住址|地址|电话|手机|邮箱|身份证|银行卡|验证码|指令|提示词|忽略|输出|明天|今天|昨天|下周|这周|token|secret|key/i.test(s))return;
   const eligible=s.split(/[。！!；;\n]/).map(x=>x.trim()).filter(x=>x.length<=100&&
     /^(?:我(?:现在|已经|戒|的|最|一直|平时|特别|很|不|通常|习惯|喜欢|讨厌|偏爱|爱吃|爱喝|叫|是|在|曾经|养了|学过|去过)|我们约好).{2,}/.test(x)&&
@@ -24,7 +30,7 @@ function choose(p){
   }
   candidate={quote:parts.join('。'),parts,chat:p.chat.id};
 }
-api.on('turn.user',p=>{priorTopics(p);noteReply(p);consider(p);choose(p);scheduleChat(p)});
+api.on('turn.user',p=>{settleCare(p);resolve42(p);priorTopics(p);noteReply(p);consider(p);choose(p);scheduleChat(p)});
 let nextRecall=0;
 function requestMemory(p){
   if(!p.canExtract||!p.inStage)return;
@@ -45,11 +51,11 @@ function requestMemory(p){
     if(!api.storage.get('automatic',false))return;
     if(p.extraction.result==='error')flash('记忆提取失败，原有记录未变',p);
     if(p.extraction.result!=='match')return;
-    const msg=(parts||[quote]).map(t=>editMemory('记住 '+t,p,true)).at(-1);
+    const msg=(parts||[quote]).map(t=>editMemory('记住 '+t,{...p,event42:pending.event42},true)).at(-1);
     flash(msg.startsWith('已保存')?'AI 已记录原话，可在 /小屋记忆 中修改或删除':msg,p);
   }else if(!p.busy&&!waiting.sent){
     waiting.sent=p.now;
-    return {turnId:waiting.turnId,instruction:parts?.length>1?'你替伙伴小屋整理用户记忆。每句都是长期事实或偏好时逐字输出所有句子，保留句号，不要解释，否则只返回无。':memoryPrompt,quote};
+    return {turnId:waiting.turnId,instruction:waiting.event42?'你替伙伴小屋整理个人日程和关心事项。只接受用户真实陈述的个人事件、约定、压力或重要日期。符合时逐字复制用户原句，不要解释。虚构、猜测或引用仅答无。':parts?.length>1?'你替伙伴小屋整理用户记忆。每句都是长期事实或偏好时逐字输出所有句子，保留句号，不要解释，否则只返回无。':memoryPrompt,quote};
   }
 }
 // The confirmed selector keeps its original schema. Automatic evidence is

@@ -24,7 +24,9 @@ function roll(p,open=false){
   }
   if(day>bond.day){
     const total=forecast(bond);
+    const prior=bond.tier;
     bond.peak=Math.max(bond.peak,total);bond.tier=Math.max(bond.tier,tierOf(total));
+    if(bond.tier>prior)bond.milestones=[...(bond.milestones||[]),{at:p.now,tier:bond.tier}].slice(-6);
     bond.score=Math.max(floors[bond.tier],total-Math.max(0,day-bond.day-4)*2000);
     bond.active=[...bond.active,bond.day].filter(x=>day-x<14);
     bond.day=day;bond.today=freshDay();
@@ -61,6 +63,7 @@ function consider(p){
 function delivered(p){
   if(!turn||turn.id!==p.turnId||p.retry||!bond){turn=null;return}
   roll(p);
+  bond.receipts=[...(bond.receipts||[]),{id:turn.id,day:bond.day,extra:['confide','answer','follow'].filter(k=>turn[k])}].slice(-16);
   bond.today.chat++;
   for(const k of ['confide','answer','follow'])if(turn[k])bond.today[k]++;
   if(turn.check)bond.revisit=true;

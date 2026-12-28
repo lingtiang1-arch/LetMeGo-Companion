@@ -31,7 +31,7 @@ function findCards(arg,rows){
 function selectCards(p){
  const query=normalizeCard(String(p.lastInput||'').slice(-96)),semantic=api.storage.get('concepts',false);
  const finished=api.storage.get('completed',[]);
- const rows=memories(),ranked=cards(rows).filter(x=>!activeFold(x.m,rows,p.now)&&!finished.includes(x.m.id)&&!x.history&&!x.merged&&(!x.m.expiresAt||x.m.expiresAt>p.now));
+ const rows=memories(),ranked=cards(rows).filter(x=>!activeFold(x.m,rows,p.now)&&!x.m.event42?.closed&&!x.m.event42?.wait&&(!x.m.event42||x.m.followAt<=p.now)&&!finished.includes(x.m.id)&&!x.history&&!x.merged&&(!x.m.expiresAt||x.m.expiresAt>p.now));
  for(const x of ranked){
    const days=Math.max(0,p.now-x.m.updatedAt)/86400000;
    const similarity=p.ranking?.[x.m.id];

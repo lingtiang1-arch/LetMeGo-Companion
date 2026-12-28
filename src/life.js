@@ -27,6 +27,28 @@ function stats(v){
   return '亲密 '+percent(v.closeness)+' · 精力 '+percent(v.energy)+' · 心情 '+percent(v.valence);
 }
 function logbook(){return api.storage.get('initiative',{pace:'偶尔',at:[],last:0})}
+function settleCare(p){
+ if(!p.inStage||p.retry)return;
+ const b=logbook(),text=(p.text||'').trim();
+ const pause=/^(?:我)?(?:现在|这会儿)?(?:有点忙|很忙|在忙|忙着呢|别打扰我|先不聊了|不想聊|让我静静|晚点聊)[呀啊了吧。！!，,\s]*$/.test(text);
+ const resume=/^(?:我)?(?:可以聊了|有空了|忙完了)[。！!]*$/.test(text);
+ const next={...b,missed:0,answeredAt:p.now,...(pause?{declinedUntil:p.now+refusalMs}:resume?{declinedUntil:0}:{})};
+ if(commit('initiative',next,p)){book=next;until=0;lastQuiet=p.now}
+}
+function careGap(b){
+ const gap=paces[b.pace]?.[1]||0;
+ return gap*Math.min(3,1+Math.max(0,(b.missed||0)-1)*.5);
+}
+function availableCare(p){
+ const pace=paces[book.pace],at=book.at.filter(t=>p.now-t<DAY_MS);
+ return pace&&p.now>=(book.declinedUntil||0)&&at.length<pace[0]&&p.now-(at.at(-1)||0)>=(careGap(book)+quietDelay(calendarData(),p))*60000;
+}
+function spendCare(p){
+ if(!availableCare(p))return false;
+ const next={...book,at:[...book.at.filter(t=>p.now-t<DAY_MS),p.now],missed:Math.min(5,(book.missed||0)+1)};
+ if(!commit('initiative',next,p))return false;
+ book=next;invited=true;return true;
+}
 function welcome(p,open){
   const day=p.hour>=7&&p.hour<23;
   if(open){book=logbook();invited=false;lastQuiet=p.now;until=0}
@@ -34,7 +56,7 @@ function welcome(p,open){
   const pace=paces[book.pace];
   if(p.now<(book.declinedUntil||0))return;
   if(!pace||!day||p.busy||!p.quiet)return;
-  if(open&&p.now-book.last>=1800000){
+  if(open&&availableCare(p)&&p.now-book.last>=stayGap){
     const next={...book,last:p.now};
     if(commit('initiative',next,p)){
       book=next;
@@ -42,12 +64,8 @@ function welcome(p,open){
     }
   }
   if(invited||p.now-lastQuiet<pace[2]*1000||life.mood==='sleeping')return;
-  const at=book.at.filter(t=>p.now-t<86400000);
-  if(at.length>=pace[0]||p.now-(at.at(-1)||0)<(pace[1]+quietDelay(calendarData(),p))*60000)return;
-  invited=true;nextIdle=p.now+45000;
-  const next={...book,at:[...at,p.now]};
-  if(commit('initiative',next,p)){
-    book=next;
+  if(spendCare(p)){
+    nextIdle=p.now+45000;
     const reminder=promises()[0];
     const text=reminder?'还记得「'+reminder.m.text.slice(0,36)+'」，想接着聊聊吗？':projected.energy<.5?'忙了这么久，陪我歇一会儿好吗？':(rapport>=60||projected.closeness>=.03)?'还想和你多待一会儿，今天过得怎么样？':'要不要一起玩一会儿？';
     const cfg=calendarData(),day=todayEvents(cfg,p)[0];
@@ -102,6 +120,11 @@ function editMemory(arg,p,auto=false){
     if(!text||!original.validMemory(item,true))return '请输入 1 到 512 个有效字符';
     if(auto){item.source={kind:'auto'};item.kind=/喜欢|偏爱|讨厌|习惯/.test(text)?'preference':'fact'}
     item.trace=[...(previous||[]),{at:p.now,kind:p.batch?'AI 批量提取':auto?'AI 摘录':match?'手动更正':'手动保存',chat:p.origin||p.chat?.id,old:match?rows[index].text:''}].slice(-6);
+    delete item.event42;
+    if(auto&&p.event42){
+      item.event42=p.event42;
+      if(p.event42.followAt)item.followAt=p.event42.followAt;
+    }
     rows[index]=item;
   }
   return commit('memories',rows,p)?'已保存，共 '+rows.length+' 条记忆':'保存失败，请检查容量和权限';

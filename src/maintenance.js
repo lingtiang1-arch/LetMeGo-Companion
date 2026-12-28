@@ -34,7 +34,7 @@ function reviewCards(p,e){
 function roomJob(p,e){
  if(!p.canExtract||!p.allowCommands||!p.inStage)return;
  if(e.kind==='dailyCare'){
-   if(!e.preview&&(!p.quiet||p.busy||p.hour<7||p.hour>=23||book.pace==='安静'||p.now<(book.declinedUntil||0)))return;
+   if(!e.preview&&(!availableCare(p)||!p.quiet||p.busy||p.hour<7||p.hour>=23||book.pace==='安静'||p.now<(book.declinedUntil||0)))return;
    const close=bond?.tier>=3;
    const line=e.reason==='早安'?(close?'早呀，今天也想陪你慢慢醒来。':'早上好，今天慢慢来。'):
     e.reason==='晚安'?(close?'晚安，今天辛苦啦，剩下的我们明天再聊。':'夜深了，愿你今晚睡个好觉。'):
@@ -43,12 +43,12 @@ function roomJob(p,e){
  }
  if(e.kind==='companionRead'){
    const m=selectCards(p).filter(x=>!x.expiresAt&&x.pinned).slice(0,2).map(x=>x.text.slice(0,80));
-   return {stats:stats(projected),bond:bond?.tier||0,pace:book.pace,m,waiting:p.now<(book.declinedUntil||0)};
+   return {stats:stats(projected),bond:bond?.tier||0,pace:book.pace,m,waiting:p.now<(book.declinedUntil||0)||(!e.manual&&!availableCare(p))};
  }
  if(e.kind==='companionSay'&&p.quiet&&!p.busy&&p.hour>=7&&p.hour<23&&book.pace!=='安静'&&p.now>=(book.declinedUntil||0)){
    const text=String(e.line||'').trim();
    if(text&&text.length<=72&&!/[\[\]<>\n]/.test(text)){
-     flash(text,p,12000);playAction('tilt');renderMark={emotion:'happy',action:'tilt'};return {ok:true};
+     if(!e.manual&&!spendCare(p))return;flash(text,p,12000);playAction('tilt');renderMark={emotion:'happy',action:'tilt'};return {ok:true};
    }
  }
  if(['reviewRead','reviewApply','reviewUndo'].includes(e.kind))return reviewCards(p,e);

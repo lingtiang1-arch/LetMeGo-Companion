@@ -269,3 +269,17 @@ assert.match(hooks['prompt.sections']({...p,lastLetter:'我画了一杯茶。'})
   assert.deepEqual(frame({...save,clear:true}).studio.job.lines,{});
   console.log('OK: wheel, 14 moments, bounded parse, close relationship, consent, persona, stale write and reset');
 }
+
+{
+ const h={},db=new Map([['automatic',true]]);createRequire(import.meta.url)('./dist/index.js').setup({id:'lmg-companion',on:(k,f)=>h[k]=f,storage:{get:(k,d)=>structuredClone(db.get(k)??d),set:(k,v)=>{db.set(k,structuredClone(v));return true}}});
+ const now=Date.parse('2026-12-28T17:30:00Z'),x={...p,canExtract:true,hour:1,zoneMinutes:480,day:'2026-12-29',now,event:{kind:'open'},elapsed:0};
+ h['ui.stage'](x);
+ const say=text=>h['turn.user']({...x,text,turnId:text});
+ say('如果我明天去面试，后天问我结果');say('我面试，明天问医生');assert.ok(!db.get('memories')?.length);
+ say('我明天去面试，后天问我结果');assert.equal(db.get('memories')[0].followAt,Date.parse('2026-12-30T16:00:00Z'));
+ say('面试还没结束了');assert.ok(!db.get('memories')[0].event42.closed);
+ say('面试通过了');assert.ok(db.get('memories')[0].event42.closed);
+ say('考试的事，等我说结束再问我');assert.ok(db.get('memories')[1].event42.wait);
+ say('考试结束了');assert.equal(db.get('memories')[1].followAt,now);
+ console.log('OK: invitation, local offset, exact recipient, suppression, completion and release');
+}
