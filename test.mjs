@@ -240,3 +240,32 @@ console.log('OK: six floors, seed, duplicate and retry rejection, daily settleme
 }
 
 assert.match(hooks['prompt.sections']({...p,lastLetter:'我画了一杯茶。'}).sections.at(-1).text,/【上一封来信】.*我画了一杯茶/);
+
+{
+  const roomState=new Map(),roomHooks={};
+  createRequire(import.meta.url)('./dist/index.js').setup({id:'lmg-companion',on:(k,f)=>roomHooks[k]=f,
+    storage:{get:(k,d)=>roomState.get(k)??d,set:(k,v)=>{roomState.set(k,v);return true;}}});
+  let clock=100000;
+  const frame=(event,extra={})=>{
+    clock+=3000;
+    return roomHooks['ui.stage']({...p,day:'2026-12-21',hour:12,now:Date.UTC(2026,11,21,12)+clock,elapsed:clock,
+      chat:{id:'test'},inStage:true,meters:{rapport:90},event,modelKey:'a',canExtract:true,allowCommands:true,...extra});
+  };
+  const init=frame({kind:'open',portrait:'p'});
+  assert.equal(init.studio.lineMenu.length,14);
+  assert.equal(init.studio.wheel.length,6);
+  const {fingerprint}=frame({kind:'lineRead'}).studio.job;
+  const save={kind:'lineSave',scene:'patClose',fingerprint,raw:'{"patClose":["试试","试试","<tag>","再试"]}'};
+  assert.deepEqual(frame(save).studio.job.lines.patClose,['试试','再试']);
+  assert.ok(!frame({...save,raw:'{"patClose":'}).studio.job);
+  assert.equal(frame({kind:'button',index:0}).bubble,'试试');
+  assert.equal(frame({kind:'button',index:0}).bubble,'再试');
+  assert.ok(!frame(save,{canExtract:false}).studio.job);
+  frame({kind:'open',portrait:'other'});
+  assert.ok(!frame(save).studio.job);
+  assert.deepEqual(frame({kind:'lineRead'}).studio.job.lines,{});
+  frame({kind:'open',portrait:'p'});
+  assert.deepEqual(frame({kind:'lineRead'}).studio.job.lines.patClose,['试试','再试']);
+  assert.deepEqual(frame({...save,clear:true}).studio.job.lines,{});
+  console.log('OK: wheel, 14 moments, bounded parse, close relationship, consent, persona, stale write and reset');
+}

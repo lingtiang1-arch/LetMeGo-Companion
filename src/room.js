@@ -2,6 +2,7 @@
 let desk={},outfit={},modelKey='',pendingMove=null;
 function catalog(p){
   const e=p.event||{};
+  const load=e.kind==='open'||e.kind==='options'||e.kind==='profile'||!phraseKey||modelKey!==(p.modelKey||'');
   if(e.kind==='open'||modelKey!==(p.modelKey||'')){
     modelKey=p.modelKey||'';
     desk=api.storage.get('roomOptions',{});
@@ -11,6 +12,7 @@ function catalog(p){
     if(e.room&&commit('roomOptions',e.room,p))desk=e.room;
     if(e.look&&e.hash===modelKey&&commit('look.'+(modelKey||'default'),e.look,p))outfit=e.look;
   }
+  if(load)loadPhrases(p,e);
   if(e.kind==='batchMemory'&&p.canExtract&&p.allowCommands){
     let n=0;
     for(const row of (e.rows||[]).slice(0,8)){
@@ -28,9 +30,9 @@ function catalog(p){
     panel=e.title==='收藏册'?collection(p,(e.args||'').trim()):e.title==='生活'?livingPage(p,(e.args||'').trim()):['日程','交代'].includes(e.title)?schedulePage(p,e):e.title==='计划'?plans(p,(e.args||'').trim()):command({...p,cmd:pages[e.title],args:e.args||''})?.text;
   }
   const move=pendingMove;pendingMove=null;
-  return {job:e.kind?roomJob(p,e):null,agent:true,move,activity:projected.activity,expires:projected.activityUntil,
+  return {job:e.kind?(e.kind.startsWith('line')?lineJob(p,e):roomJob(p,e)):null,agent:true,move,activity:projected.activity,expires:projected.activityUntil,
     invite:p.now<until&&notice.endsWith('？')?'play':null,
-    ...(e.kind?{desk,outfit,tempos,triagePrompt,voices,desktop:true,voiceCurve,callSeconds,pages:Object.keys(pages),panel}:{})};
+    ...(e.kind?{desk,outfit,lineMenu,wheel,petFrames,tempos,triagePrompt,voices,desktop:true,voiceCurve,callSeconds,pages:Object.keys(pages),panel}:{})};
 }
 function ownMoves(){
   return Object.values(outfit.names||{}).filter(x=>x.enabled&&x.label&&/^[\u3400-\u9fffA-Za-z0-9_-]{1,16}$/.test(x.label));

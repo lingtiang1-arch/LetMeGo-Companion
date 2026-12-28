@@ -50,7 +50,12 @@ function welcome(p,open){
     book=next;
     const reminder=promises()[0];
     const text=reminder?'还记得「'+reminder.m.text.slice(0,36)+'」，想接着聊聊吗？':projected.energy<.5?'忙了这么久，陪我歇一会儿好吗？':(rapport>=60||projected.closeness>=.03)?'还想和你多待一会儿，今天过得怎么样？':'要不要一起玩一会儿？';
-    flash(inviteLine(p,text),p,15000);playAction('tilt');renderMark={emotion:'happy',action:'tilt'};
+    const cfg=calendarData(),day=todayEvents(cfg,p)[0];
+    const favor=(care?.day===p.day&&care.count>=3&&care.action===2);
+    const rest=projected.energy<.42;
+    const topic=day?'今天是'+day+'，想怎么过呀？':rest?'想陪你安静歇一会儿，可以吗？':favor?'刚才玩得很开心，要再来一次吗？':'';
+    flash(inviteLine(p,reminder?text:topic||text,!!(reminder||topic)),p,15000);
+    const gesture=rest?'tilt':favor?'sway':'nodSmall';playAction(gesture);renderMark={emotion:rest?'calm':'happy',action:gesture};
   }
 }
 function memories(){return api.storage.get('memories',[])}

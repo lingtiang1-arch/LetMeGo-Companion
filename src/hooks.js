@@ -115,6 +115,7 @@ api.on('ui.stage',p=>{
     if(action===1){scene.marks.snack([70,285],mouthOnScreen(),'#e89d45');life.speech=1;playAction('nodSmall');setEmotion('happy')}
     if(action===2){life.tailKick=1;playAction('sway');scene.marks.note(260,116);setEmotion('shy')}
     if(action===3){life.speech=0;setMood('sleeping');scene.marks.zzz(246,90)}
+    if(!p.busy&&phraseKey)interactionLine(p,e,action);
   }
   const vitals=original.publicState(projected,p.now);
   if(life.mood==='sleeping'&&projected.activity==='rest'&&vitals.activity!=='rest')touched();

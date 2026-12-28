@@ -69,12 +69,12 @@ function delivered(p){
   bond.question=/[?？]/.test(p.text)?{room:p.chat.id,at:p.now,follow:false}:null;
   turn=null;commit('affinity',bond,p);
 }
-function inviteLine(p,text){
+function inviteLine(p,text,specific=false){
   if(!bond)return text;
   const follow=!!bond.revisit;
   bond.question={room:p.chat.id,at:p.now,follow};
   commit('affinity',bond,p);
-  return follow?'你之前想让我再问问，现在感觉好些了吗？':bond.tier>=3?'今天也想听你的故事，愿意跟我说说吗？':text;
+  return follow?'你之前想让我再问问，现在感觉好些了吗？':!specific&&bond.tier>=3?'今天也想听你的故事，愿意跟我说说吗？':text;
 }
 function relationText(){
   if(!bond)return '';

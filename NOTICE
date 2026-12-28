@@ -1,4 +1,4 @@
-LetMeGo-Companion 3.4.0 (2026-12-28) | AGPL-3.0-only | No warranty
+LetMeGo-Companion 3.7.0 (2026-12-28) | AGPL-3.0-only | No warranty
 Port and original vector art by LetMeGo-Companion contributors.
 Includes DSH Go Companion by ccch1mneyyy and contributors, AGPL-3.0.
 https://github.com/ccch1mneyyy/dsh-Go/tree/8e5304517603f1d873d48cf60efbfec337db7776/app/assets/companion
@@ -71,3 +71,9 @@ No background daemon, model, user data or credentials included.
 3.3.0 Upstream screen tempo, notification decision and late use references from DSH Go 8d197d8a9f0f77bdcaf953cc5c05e514425a1032. Build reads original timing constants. Local change detector, contextual asides and consent flow adapted to host.
 
 3.4.0 Read DeepSeek voice table and request contract from DSH Go app/lib/speech/deepseek_speech.dart at 8d197d8a9f0f77bdcaf953cc5c05e514425a1032. Host implements direct Key mode. Optional local voice build extracts Breeze 1.1.0 metering functions. Assets, keys and recordings not bundled.
+
+3.5.0 DSH Go app/lib/pets/pet_prefs.dart at 8d197d8a9f0f77bdcaf953cc5c05e514425a1032. Build extracts original full and half framing values. Host separately adapts MIT mea-pet-mobile gestures and bubble timing.
+
+3.6.0 Extracted wheel label mapping from DSH Go PetOverlay.kt at 8d197d8a9f0f77bdcaf953cc5c05e514425a1032. Optional Android host opens local input and uses the existing offline Breeze text pipeline.
+
+3.7.0 Adapted app/lib/companion/companion_lines.dart from DSH Go 8d197d8a9f0f77bdcaf953cc5c05e514425a1032. Extracted moments and Chinese system text. Per-persona cache, bounded parsing, repeat reactions and explicit generation through the selected room model.
