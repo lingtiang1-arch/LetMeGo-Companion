@@ -1,4 +1,4 @@
-LetMeGo-Companion 3.7.0 (2026-12-28) | AGPL-3.0-only | No warranty
+LetMeGo-Companion 4.0.0 (2026-12-28) | AGPL-3.0-only | No warranty
 Port and original vector art by LetMeGo-Companion contributors.
 Includes DSH Go Companion by ccch1mneyyy and contributors, AGPL-3.0.
 https://github.com/ccch1mneyyy/dsh-Go/tree/8e5304517603f1d873d48cf60efbfec337db7776/app/assets/companion
@@ -77,3 +77,9 @@ No background daemon, model, user data or credentials included.
 3.6.0 Extracted wheel label mapping from DSH Go PetOverlay.kt at 8d197d8a9f0f77bdcaf953cc5c05e514425a1032. Optional Android host opens local input and uses the existing offline Breeze text pipeline.
 
 3.7.0 Adapted app/lib/companion/companion_lines.dart from DSH Go 8d197d8a9f0f77bdcaf953cc5c05e514425a1032. Extracted moments and Chinese system text. Per-persona cache, bounded parsing, repeat reactions and explicit generation through the selected room model.
+
+3.8.0 Reused the DSH Go CompanionCall idle time from upstream/companion_call.dart for desktop requests. Host pages recent turns, uses existing Breeze localParts, and retries transient loopback failures once.
+
+3.9.0 Extracted DSH Go response wording and contextJson from companion_memory_rules.dart and prompt-context.js at 8d197d8a9f0f77bdcaf953cc5c05e514425a1032. Per-chat topic links are transient. Memory follow-up and timeline are role scoped.
+
+4.0.0 DSH Go ccch1mneyyy/dsh-Go @ 8d197d8a9f0f77bdcaf953cc5c05e514425a1032, AGPL-3.0: companion_notice_rate.dart, extracted limits, cooldown and retry schedule at build time. Added opt-in daily care lines and room backup capability.

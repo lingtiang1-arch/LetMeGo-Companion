@@ -24,7 +24,7 @@ function choose(p){
   }
   candidate={quote:parts.join('。'),parts,chat:p.chat.id};
 }
-api.on('turn.user',p=>{noteReply(p);consider(p);choose(p);scheduleChat(p)});
+api.on('turn.user',p=>{priorTopics(p);noteReply(p);consider(p);choose(p);scheduleChat(p)});
 let nextRecall=0;
 function requestMemory(p){
   if(!p.canExtract||!p.inStage)return;

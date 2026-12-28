@@ -60,6 +60,7 @@ function welcome(p,open){
 }
 function memories(){return api.storage.get('memories',[])}
 function editMemory(arg,p,auto=false){
+  if(!auto&&/^(时间线|待跟进|跟进|取消跟进|结束跟进)( |$)/.test(arg))return chronicle(arg,p);
   if(/^(近期|长期|重要|已淡出)( |$)/.test(arg))return memoryLayers(arg,p)||'请输入分层名称和编号';
   if(/^来源 +\d+$/.test(arg)){
     const m=memories()[Number(arg.split(/ +/)[1])-1];
@@ -79,7 +80,7 @@ function editMemory(arg,p,auto=false){
     const pages=Math.max(1,Math.ceil(rows.length/3));
     const page=Math.min(pages,Math.max(1,Number(arg.split(/\s+/)[1])||1));
     const offset=(page-1)*3;
-    return '记忆 '+rows.length+' / 192 条 · 第 '+page+'/'+pages+' 页\n'+rows.slice(offset,offset+3).map((m,i)=>(offset+i+1)+'. '+(m.pinned?'★ ':'')+(m.source.kind==='auto'?'[AI] ':'')+m.text).join('\n')+
+    return '记忆 '+rows.length+' / 512 条 · 第 '+page+'/'+pages+' 页\n'+rows.slice(offset,offset+3).map((m,i)=>(offset+i+1)+'. '+(m.pinned?'★ ':'')+(m.source.kind==='auto'?'[AI] ':'')+m.text).join('\n')+
       '\n近期/长期/重要 编号 · 近期七天后淡出，原文保留 ｜ 来源 编号 ｜ 搜索 关键词 ｜ 分类 偏好/约定/人物/事实 ｜ 整理 ｜ 历史 ｜ 联想开启/关闭\n/小屋记忆 查看 页码 ｜ 记住 内容 ｜ 修改 编号 新内容 ｜ 删除 编号 ｜ 置顶 编号 ｜ 取消置顶 编号\n/小屋记忆 自动开启 或 自动关闭（当前'+(api.storage.get('automatic',false)?'开':'关')+'）。开启后会把候选原句额外发给当前模型，可能计费。';
   }
   const index=match?Number(match[2])-1:rows.length;
@@ -93,11 +94,11 @@ function editMemory(arg,p,auto=false){
     if(!match&&!/^记住\s+/.test(arg))return '使用 /小屋记忆 记住 内容';
     if(!match){if(!text||text.length>512)return '请输入 1 到 512 个有效字符';const result=!p.recent&&mergeEvidence(rows,p,text,auto);if(result)return result}
     if(cards(rows).some(x=>x.i!==index&&!x.history&&x.key===normalizeCard(text)))return '已记住，不重复添加';
-    if(!match&&rows.length>=192)return '已满 192 条，请先整理';
+    if(!match&&rows.length>=512)return '已满 512 条，请先整理';
     const id='xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g,()=>Math.floor(Math.random()*16).toString(16));
     const item={...(rows[index]||{id,kind:'fact',keywords:[],source:{kind:'manual'},expiresAt:null,pinned:false,createdAt:p.now}),text,updatedAt:p.now};
     if(p.recent)item.expiresAt=p.now+7*DAY_MS;
-    delete item.fold;const previous=item.trace;delete item.trace;item.source={kind:'manual'};item.updatedAt=Math.max(item.createdAt,p.now);
+    delete item.followAt;delete item.askedAt;delete item.fold;const previous=item.trace;delete item.trace;item.source={kind:'manual'};item.updatedAt=Math.max(item.createdAt,p.now);
     if(!text||!original.validMemory(item,true))return '请输入 1 到 512 个有效字符';
     if(auto){item.source={kind:'auto'};item.kind=/喜欢|偏爱|讨厌|习惯/.test(text)?'preference':'fact'}
     item.trace=[...(previous||[]),{at:p.now,kind:p.batch?'AI 批量提取':auto?'AI 摘录':match?'手动更正':'手动保存',chat:p.origin||p.chat?.id,old:match?rows[index].text:''}].slice(-6);

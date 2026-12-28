@@ -35,9 +35,10 @@ function selectCards(p){
  for(const x of ranked){
    const days=Math.max(0,p.now-x.m.updatedAt)/86400000;
    const similarity=p.ranking?.[x.m.id];
-   x.weight=(Number.isFinite(similarity)?Math.max(0,similarity-.35)*65:0)+(x.m.pinned?100:0)+(x.tag==='约定'?3:0)+(x.m.source.kind==='manual'?1:0)+4/(1+days/30)+(semantic?related(x.key,query):0);
+   const linked=p.inStage&&!!query&&continuity?.id===p.chat.id&&p.now-continuity.at<1800000&&continuity.prior.includes(x.m.id);
+   x.weight=(linked?7:0)+(responseWording.test(x.m.text)&&x.m.source.kind==="manual"?8:0)+(Number.isFinite(similarity)?Math.max(0,similarity-.35)*65:0)+(x.m.pinned?100:0)+(x.tag==='约定'?3:0)+(x.m.source.kind==='manual'?1:0)+4/(1+days/30)+(semantic?related(x.key,query):0);
  }
- let tokens=0;return ranked.sort((a,b)=>b.weight-a.weight||b.m.updatedAt-a.m.updatedAt).slice(0,recallLimit).map(x=>{const {trace,...core}=x.m;return core}).filter(m=>(tokens+=estimateLookupInputTokens(m.text))<=1200);
+ let tokens=0;return ranked.sort((a,b)=>b.weight-a.weight||b.m.updatedAt-a.m.updatedAt).slice(0,recallLimit).map(x=>{const {trace,followAt,askedAt,fold,...core}=x.m;return core}).filter(m=>(tokens+=estimateLookupInputTokens(m.text))<=1200);
 }
 
 function level(m,now){
