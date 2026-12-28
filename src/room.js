@@ -28,9 +28,9 @@ function catalog(p){
     panel=e.title==='收藏册'?collection(p,(e.args||'').trim()):e.title==='生活'?livingPage(p,(e.args||'').trim()):['日程','交代'].includes(e.title)?schedulePage(p,e):e.title==='计划'?plans(p,(e.args||'').trim()):command({...p,cmd:pages[e.title],args:e.args||''})?.text;
   }
   const move=pendingMove;pendingMove=null;
-  return {move,activity:projected.activity,expires:projected.activityUntil,
+  return {job:e.kind?roomJob(p,e):null,agent:true,move,activity:projected.activity,expires:projected.activityUntil,
     invite:p.now<until&&notice.endsWith('？')?'play':null,
-    ...(e.kind?{desk,outfit,triagePrompt,voices,desktop:true,voiceCurve,callSeconds,pages:Object.keys(pages),panel}:{})};
+    ...(e.kind?{desk,outfit,tempos,triagePrompt,voices,desktop:true,voiceCurve,callSeconds,pages:Object.keys(pages),panel}:{})};
 }
 function ownMoves(){
   return Object.values(outfit.names||{}).filter(x=>x.enabled&&x.label&&/^[\u3400-\u9fffA-Za-z0-9_-]{1,16}$/.test(x.label));

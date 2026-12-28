@@ -92,7 +92,7 @@ function editMemory(arg,p,auto=false){
     const id='xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g,()=>Math.floor(Math.random()*16).toString(16));
     const item={...(rows[index]||{id,kind:'fact',keywords:[],source:{kind:'manual'},expiresAt:null,pinned:false,createdAt:p.now}),text,updatedAt:p.now};
     if(p.recent)item.expiresAt=p.now+7*DAY_MS;
-    const previous=item.trace;delete item.trace;item.source={kind:'manual'};item.updatedAt=Math.max(item.createdAt,p.now);
+    delete item.fold;const previous=item.trace;delete item.trace;item.source={kind:'manual'};item.updatedAt=Math.max(item.createdAt,p.now);
     if(!text||!original.validMemory(item,true))return '请输入 1 到 512 个有效字符';
     if(auto){item.source={kind:'auto'};item.kind=/喜欢|偏爱|讨厌|习惯/.test(text)?'preference':'fact'}
     item.trace=[...(previous||[]),{at:p.now,kind:p.batch?'AI 批量提取':auto?'AI 摘录':match?'手动更正':'手动保存',chat:p.origin||p.chat?.id,old:match?rows[index].text:''}].slice(-6);

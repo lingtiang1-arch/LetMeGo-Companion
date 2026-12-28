@@ -97,7 +97,7 @@ function agenda(p){
 }
 function promises(){
  const done=api.storage.get('completed',[]);
- return cards(memories()).filter(x=>x.tag==='约定'&&!x.merged&&!done.includes(x.m.id));
+ return cards(memories()).filter(x=>!x.m.expiresAt&&x.tag==='约定'&&!x.merged&&!done.includes(x.m.id));
 }
 function plans(p,arg){
  const rows=promises();

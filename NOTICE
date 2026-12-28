@@ -1,4 +1,4 @@
-LetMeGo-Companion 3.1.0 (2026-12-28) | AGPL-3.0-only | No warranty
+LetMeGo-Companion 3.4.0 (2026-12-28) | AGPL-3.0-only | No warranty
 Port and original vector art by LetMeGo-Companion contributors.
 Includes DSH Go Companion by ccch1mneyyy and contributors, AGPL-3.0.
 https://github.com/ccch1mneyyy/dsh-Go/tree/8e5304517603f1d873d48cf60efbfec337db7776/app/assets/companion
@@ -65,3 +65,9 @@ No background daemon, model, user data or credentials included.
 3.0.0 Includes original app/assets/companion/notice_triage.md (DSH Go 8e53045). Only explicit review can send or retain signals.
 
 3.1.0 DSH Go app/lib/companion/companion_voice_source.dart copied for the four voice preset lists. Build extracts IDs only. Optional host implements the wire formats and independent front-end model settings. No credentials, SDK, QQ Agent code or voice assets included.
+
+3.2.0 DSH Go bridge notes-content.js bundled directly for original source validation. Added scoped, reversible memory links and confirmed to-dos.
+
+3.3.0 Upstream screen tempo, notification decision and late use references from DSH Go 8d197d8a9f0f77bdcaf953cc5c05e514425a1032. Build reads original timing constants. Local change detector, contextual asides and consent flow adapted to host.
+
+3.4.0 Read DeepSeek voice table and request contract from DSH Go app/lib/speech/deepseek_speech.dart at 8d197d8a9f0f77bdcaf953cc5c05e514425a1032. Host implements direct Key mode. Optional local voice build extracts Breeze 1.1.0 metering functions. Assets, keys and recordings not bundled.

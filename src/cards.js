@@ -25,13 +25,13 @@ function related(t,q){
 }
 function findCards(arg,rows){
  const query=normalizeCard(arg.replace(/^(搜索|分类)\s*/,''));
- const list=cards(rows).filter(x=>arg==='整理'||arg==='历史'&&x.history||(arg.startsWith('分类')?x.tag===query:arg.startsWith('搜索')&&query&&(x.key.includes(query)||related(x.key,query)>0)));
- return '匹配 '+list.length+' 条（保留原记录，历史及重复项不参与召回）\n'+list.sort((a,b)=>related(b.key,query)-related(a.key,query)).slice(0,12).map(x=>(x.i+1)+'. '+x.tag+(x.history?' [历史]':x.merged?' [合并]':'')+' '+x.m.text).join('\n');
+ const list=cards(rows).filter(x=>arg==='整理'||arg==='历史'&&(x.history||x.m.fold)||(arg.startsWith('分类')?x.tag===query:arg.startsWith('搜索')&&query&&(x.key.includes(query)||related(x.key,query)>0)));
+ return '匹配 '+list.length+' 条（保留原记录，历史及重复项不参与召回）\n'+list.sort((a,b)=>related(b.key,query)-related(a.key,query)).slice(0,12).map(x=>(x.i+1)+'. '+x.tag+(x.m.fold?' [已整理]':x.history?' [历史]':x.merged?' [合并]':'')+' '+x.m.text).join('\n');
 }
 function selectCards(p){
  const query=normalizeCard(String(p.lastInput||'').slice(-96)),semantic=api.storage.get('concepts',false);
  const finished=api.storage.get('completed',[]);
- const ranked=cards(memories()).filter(x=>!finished.includes(x.m.id)&&!x.history&&!x.merged&&(!x.m.expiresAt||x.m.expiresAt>p.now));
+ const rows=memories(),ranked=cards(rows).filter(x=>!activeFold(x.m,rows,p.now)&&!finished.includes(x.m.id)&&!x.history&&!x.merged&&(!x.m.expiresAt||x.m.expiresAt>p.now));
  for(const x of ranked){
    const days=Math.max(0,p.now-x.m.updatedAt)/86400000;
    const similarity=p.ranking?.[x.m.id];
